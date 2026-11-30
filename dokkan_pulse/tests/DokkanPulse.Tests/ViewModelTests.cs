@@ -300,6 +300,121 @@ public sealed class ViewModelTests : IDisposable
         Assert.Contains("aren't saved", _dialogs.Confirms.Single());
     }
 
+    /// <summary>An editor with two rows, editing the first one.</summary>
+    private ModEditorViewModel EditingFirstOfTwo()
+    {
+        var vm = NewModEditor();
+        FillGuard(vm);
+        vm.AddNewCommand.Execute(null);
+        vm.EffValue1Text = "5";
+        vm.AddNewCommand.Execute(null);
+        vm.SelectedRow = vm.Rows[0];
+        Assert.Equal(vm.Rows[0].Id, vm.EditingId);
+        Assert.False(vm.HasUnsavedRowChanges);
+        return vm;
+    }
+
+    [Fact]
+    public void Switching_rows_without_changes_does_not_ask()
+    {
+        var vm = EditingFirstOfTwo();
+        vm.SelectedRow = vm.Rows[1];
+        Assert.Empty(_dialogs.Confirms);
+        Assert.Equal(vm.Rows[1].Id, vm.EditingId);
+        Assert.Equal("5", vm.EffValue1Text);
+    }
+
+    [Fact]
+    public void Switching_rows_with_unsaved_changes_asks_and_declining_keeps_the_edit()
+    {
+        var vm = EditingFirstOfTwo();
+        var first = vm.Rows[0];
+        vm.EffValue1Text = "99";
+        Assert.True(vm.HasUnsavedRowChanges);
+        _dialogs.ConfirmAnswer = false;
+
+        vm.SelectedRow = vm.Rows[1];
+
+        Assert.Equal($"Passive {first.Id} has unsaved changes. Discard them?", _dialogs.Confirms.Single());
+        Assert.Equal(first.Id, vm.EditingId);
+        Assert.Equal(first.Id, vm.SelectedRow!.Id);   // selection put back on the edited row
+        Assert.Equal("99", vm.EffValue1Text);         // edit kept
+    }
+
+    [Fact]
+    public void Switching_rows_and_confirming_discards_the_edit()
+    {
+        var vm = EditingFirstOfTwo();
+        vm.EffValue1Text = "99";
+
+        vm.SelectedRow = vm.Rows[1];
+
+        Assert.Single(_dialogs.Confirms);
+        Assert.Equal(vm.Rows[1].Id, vm.EditingId);
+        Assert.Equal("5", vm.EffValue1Text);
+        Assert.Equal(0, _services.Db!.GetPassive(vm.Rows[0].Id)!.EffValue1);   // nothing was saved
+    }
+
+    [Fact]
+    public void Clear_and_back_ask_before_discarding()
+    {
+        var backCalled = false;
+        var vm = EditingFirstOfTwo();
+        var vm2 = new ModEditorViewModel(_services, _dialogs, vm.ModId, () => backCalled = true);
+        vm2.SelectedRow = vm2.Rows[0];
+        vm2.ConditionsText = "2122";
+        _dialogs.ConfirmAnswer = false;
+
+        vm2.ClearCommand.Execute(null);
+        Assert.Equal("2122", vm2.ConditionsText);
+        Assert.NotNull(vm2.EditingId);
+
+        vm2.BackCommand.Execute(null);
+        Assert.False(backCalled);
+        Assert.Equal(2, _dialogs.Confirms.Count);
+
+        _dialogs.ConfirmAnswer = true;
+        vm2.ClearCommand.Execute(null);
+        Assert.Null(vm2.EditingId);
+        Assert.Equal("", vm2.ConditionsText);
+    }
+
+    [Fact]
+    public void After_saving_there_is_nothing_to_discard()
+    {
+        var vm = EditingFirstOfTwo();
+        vm.EffValue1Text = "99";
+        vm.SaveChangesCommand.Execute(null);
+
+        Assert.False(vm.HasUnsavedRowChanges);
+        vm.SelectedRow = vm.Rows[1];
+        Assert.Empty(_dialogs.Confirms);
+    }
+
+    [Fact]
+    public void Saving_mod_details_keeps_unsaved_row_edits()
+    {
+        var vm = EditingFirstOfTwo();
+        vm.EffValue1Text = "99";
+        vm.PassiveName = "Renamed";
+
+        vm.SaveModDetailsCommand.Execute(null);
+
+        Assert.Equal("99", vm.EffValue1Text);
+        Assert.True(vm.HasUnsavedRowChanges);
+        Assert.Equal(vm.Rows[0].Id, vm.SelectedRow!.Id);
+    }
+
+    [Fact]
+    public void A_new_row_form_never_asks()
+    {
+        var vm = NewModEditor();
+        FillGuard(vm);
+        vm.ClearCommand.Execute(null);
+        vm.BackCommand.Execute(null);
+        Assert.Empty(_dialogs.Confirms);
+    }
+
     [Fact]
     public void Codes_lists_are_available_to_the_dropdowns()
     {

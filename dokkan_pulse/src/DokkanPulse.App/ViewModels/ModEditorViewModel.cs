@@ -91,6 +91,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
     {
         if (ModDetailsDirty && !_dialogs.Confirm("The mod's name/description changes aren't saved. Leave anyway?", "Unsaved changes"))
             return;
+        if (!ConfirmDiscardRowChanges()) return;
         _back();
     }
 
@@ -192,20 +193,70 @@ public sealed partial class ModEditorViewModel : ObservableObject
     [ObservableProperty]
     public partial PassiveRowItem? SelectedRow { get; set; }
 
-    partial void OnSelectedRowChanged(PassiveRowItem? value)
+    // Set while the view model itself changes SelectedRow (refreshing the table, undoing a
+    // declined row switch), so that doesn't load the form or ask about unsaved changes.
+    private bool _selectingInternally;
+
+    partial void OnSelectedRowChanged(PassiveRowItem? oldValue, PassiveRowItem? newValue)
     {
-        if (value != null) LoadForm(value.Row);
+        if (_selectingInternally || newValue == null || newValue.Id == EditingId) return;
+
+        if (!ConfirmDiscardRowChanges())
+        {
+            // Put the selection back on the row being edited. Deferred, because the grid is
+            // still in the middle of pushing the new selection into this property.
+            var editing = Rows.FirstOrDefault(r => r.Id == EditingId) ?? oldValue;
+            Post(() => SelectInternally(editing));
+            return;
+        }
+        LoadForm(newValue.Row);
     }
 
+    private void SelectInternally(PassiveRowItem? item)
+    {
+        _selectingInternally = true;
+        try { SelectedRow = item; }
+        finally { _selectingInternally = false; }
+    }
+
+    /// <summary>Runs on the UI thread after the current event (immediately when there's no app running, e.g. tests).</summary>
+    private static void Post(Action action)
+    {
+        if (System.Windows.Application.Current?.Dispatcher is { } ui) ui.BeginInvoke(action);
+        else action();
+    }
+
+    /// <summary>Refreshes the table. Keeps the edited row selected but never reloads the form, so unsaved edits survive.</summary>
     private void LoadRows()
     {
-        var selected = EditingId;
         Rows.Clear();
         foreach (var p in Db.GetPassives(ModId)) Rows.Add(ToItem(p));
         OnPropertyChanged(nameof(NextPassiveId));
         OnPropertyChanged(nameof(FormTitle));
-        if (selected != null) SelectedRow = Rows.FirstOrDefault(r => r.Id == selected);
+        SelectInternally(EditingId is long id ? Rows.FirstOrDefault(r => r.Id == id) : null);
     }
+
+    // ------------------------------------------------------------------ unsaved row changes
+
+    /// <summary>The form's values when the edited row was loaded or last saved.</summary>
+    private FormSnapshot? _savedForm;
+
+    private sealed record FormSnapshot(
+        long? ExecTiming, long? Efficacy, long? Target, long? Calc, string SubTarget, string EffectId, string Turn,
+        bool IsOnce, string Probability, string V1, string V2, string V3, string Values, string Conditions);
+
+    private FormSnapshot CurrentForm() => new(
+        ExecTimingId, EfficacyId, TargetId, CalcOptionId, SubTargetText.Trim(), EffectIdText.Trim(), TurnText.Trim(),
+        IsOnce, ProbabilityText.Trim(), EffValue1Text.Trim(), EffValue2Text.Trim(), EffValue3Text.Trim(),
+        EfficacyValuesText.Trim(), ConditionsText.Trim());
+
+    /// <summary>True when a row is being edited and the form differs from what's saved.</summary>
+    public bool HasUnsavedRowChanges => EditingId != null && _savedForm != null && _savedForm != CurrentForm();
+
+    /// <summary>Asks before throwing away unsaved edits to the row. True = go ahead.</summary>
+    private bool ConfirmDiscardRowChanges() =>
+        !HasUnsavedRowChanges ||
+        _dialogs.Confirm($"Passive {EditingId} has unsaved changes. Discard them?", "Unsaved changes");
 
     private PassiveRowItem ToItem(PassiveRow p)
     {
@@ -250,6 +301,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         {
             ConditionsText = p.CausalityConditions ?? "";
         }
+        _savedForm = CurrentForm();
     }
 
     // ------------------------------------------------------------------ actions
@@ -331,7 +383,10 @@ public sealed partial class ModEditorViewModel : ObservableObject
         if (input == null) { Show(error, isError: true); return; }
 
         if (Run(() => Db.UpdatePassive(id, input), $"Saved passive {id}."))
+        {
+            _savedForm = CurrentForm();
             LoadRows();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(IsEditing))]
@@ -352,7 +407,8 @@ public sealed partial class ModEditorViewModel : ObservableObject
     [RelayCommand]
     private void Clear()
     {
-        SelectedRow = null;
+        if (!ConfirmDiscardRowChanges()) return;
+        SelectInternally(null);
         EditingId = null;
         ExecTimingId = null;
         EfficacyId = null;

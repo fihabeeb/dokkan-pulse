@@ -13,3 +13,6 @@ backups/
 # IDE / tooling
 .vs/
 *.user
+
+# Local test copies
+test/
