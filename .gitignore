@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+
+# App runtime data (settings, mods list, templates) and DB backups
+app_data/
+backups/
+
+# Databases – never committed
+*.sqlite
+*.db
+
+# IDE / tooling
+.vs/
+*.user

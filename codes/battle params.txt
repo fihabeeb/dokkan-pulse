@@ -1,0 +1,48 @@
+Battle Params
+Updated
+2026-07-13
+Most of the information comes from the UD Wiki
+
+Efficacy Type 103 - Transformation
+Eff Value 1: Transform Card Id
+Eff Value 2: Turn Requirement
+Eff Value 3: Links to battle_params.param_no
+Idx	Description
+0	Maximum Turns
+1	Begin Movie ID effect_packs.id
+2	End Movie ID effect_packs.id
+3	Termination if HP Greater than
+4	Termination if HP Less than
+5	Termination Probability
+6	Returning Card ID
+7	Name Path card_transform/label/card_transform_label_%03d_%s.png
+8	Begin BGM ID
+9	Unknown
+10	Unknown
+11	transformation_views.id
+Efficacy Type 79 - Metamorphic Transformation
+Eff Value 1: Transform Card Id
+Eff Value 2: Links to battle_params.param_no for Set #1
+Eff Value 3: Links to battle_params.param_no for Set #2
+Eff Value 2	
+0	Minimum Turns
+1	Maximum Turns
+2	Termination Probability
+3	Is Invincible
+4	Maximum Activation Count
+5	Unknown (any number should be ok)
+6	Name Path card_metamorphic/label/card_metamorphic_label_%03d_%s.png
+Eff Value 3	
+0	Begin BGM ID
+1	Light BG Color RED (usually 243)
+2	Light BG Color GREEN (usually 32)
+3	Light BG Color BLUE (usually 32)
+4	Dark BG Color RED (usually 100)
+5	Dark BG Color GREEN (usually 3)
+6	Dark BG Color BLUE (usually 2)
+7	LWF Icon in "Character List" (bottom right) effect_packs.id
+8	Begin Movie ID effect_packs.id
+9	Continue Movie ID effect_packs.id
+10	End Movie ID effect_packs.id
+11	End BGM ID
+12	metamorphic_views.id

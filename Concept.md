@@ -1,0 +1,213 @@
+I have the ability to patch in mods for dokkan battle.
+
+The way this works is by giving the 'patcher' an SQL file containing all
+
+that i want to add into the game.
+
+The issue is manual SQL writing is very long, and I had many different patches, so I created a database file to store all these patches. I also add new entries directly into the database, and then I generate an SQL file from that database to give to the 'patcher'.
+
+Adding entries to a DB Makes the process faster, but I want to go a step above that now.
+
+
+When adding patches, I add them directly via SQLLiteStudio, then use DB Browser to get an SQL file, then run a script to format it properly, then finally give it to the patcher.
+
+
+I want 1 tool, a windows application, that can accelerate the whole process.
+
+
+## Features
+
+The main process i want to expedite is the data entry.
+
+The following is an example entry into the 'passive_skills' table.
+
+```SQL
+5137942	Strongest in the Universe	1	0	81	1	0		2	1	0	100	{"source":"868","compiled":868}	0	0	100	{}	2024	2024
+```
+
+Its structure is
+
+[id, name, exec_timing_type (int; when exactly this passive is triggered), exec_game_type (always 0 for my purposes), efficacy_type (int; the passive effect itself), target_type (int; who this passive affects [self, allies, enemies, etc.]), sub_target_type (int; narrows down target_type [for example, "Super Saiyan" allies], it links to a different table called sub_target_type_set), passive_skills_effect_id (int, can be null; its for intros, linked to another table), calc_option (int, the way a buff should be applied if the efficacy_type is for increasing stats), turn (int; how many turns the passive lasts for), is_once (bool [0 or 1], if this passive entry is only once), probability (int, chance of activating), causality_condition (json, used to call stuff from a different table. its the condition for if this passive skill activates or not), eff_value 1 (int, parameter for efficacy_type), eff_value 2 (int, parameter for efficacy_type), eff_value 3 (int, parameter for efficacy_type), efficacy_values (json, also a parameter for efficay_type), created_at, updated_at]
+
+I can provide the database schema if needed.
+
+The following parts of the passive_skills table have values understood by the game and are not determined by me, i use the value i want to correspond to the effect I want:
+
+- exec_timing_type
+- efficacy_type
+- target_type
+- calc_option
+
+
+I can provide all the values for these and what they mean aswell
+
+
+This application is meant to look like a database entry thing. I want this application to help speed up inserting data into the db by having a dropdown option on everything that has a predefined value by the game, so i dont have to look up things each time. For example, i want to give my character the 'guard' ability, the app should have a drop down for "efficacy_type" listing all the ones available so i can scroll through and easily find "78", which gives guard to that passive.
+
+For V1, i want to focus on just adding data into "passive_skills", "passive_skill_set_relations", "passive_skill_sets" and "skill_causalities", later versions will automatically generate data for other tables as needed.
+
+
+## V1 Decisions
+
+### Scope
+- V1 covers **data entry only**: the app reads and writes rows in my existing patches database (.db).
+- Exporting to SQL, formatting, and feeding the patcher stay manual for now (DB Browser + my script). Automating those is a later version.
+- V1 tables: `passive_skills`, `passive_skill_set_relations`, `passive_skill_sets` and `skill_causalities` (see below).
+- V1 is for **new mods only**. Mods already in the DB (made before the app) aren't loaded or edited; editing/deleting applies to mods created in the app.
+
+### Working with the database
+- I choose which `.sqlite` file the app opens (it remembers the last one).
+- The app **backs up the database automatically before every write**, so a mistake can always be undone by restoring the backup.
+- I design every character in a Word doc first and give them their mod ID there; the app is where that design gets entered.
+
+### Mods and IDs
+- The app is organised around **mods**. Creating a mod always asks for the **mod ID** (always 6 digits, e.g. `123456` for Super Saiyan 2 Gohan).
+- Passive skill IDs are derived from the mod ID automatically:
+  - 1st passive row: `123456`
+  - 2nd: `1123456`
+  - 3rd: `2123456`
+  - 4th: `3123456`, then `4123456`, and so on.
+  - The prefix keeps counting past 9: the 11th row is `10123456`, the 12th `11123456`, etc.
+- The app works out the next ID for the mod, so I never type passive IDs by hand.
+- New mod IDs must be **6 digits** (the standard). 7-digit IDs (e.g. `7793057`) are all old mods; the patcher accepts them, but the app doesn't create new ones.
+- The app checks that a new mod ID isn't already used in `passive_skills`, `passive_skill_set_relations` or `passive_skill_sets` before creating it.
+- The app keeps **its own list of mods**, each with a mod ID and a name (e.g. "SSJ2 Gohan – 123456"), and shows passive rows grouped under their mod.
+- The **passive name** (e.g. "Strongest in the Universe") is set once on the mod and filled into the `name` of every `passive_skills` row automatically.
+- Older rows with longer IDs (e.g. `60040248790`, `90040248790`) use an old numbering scheme. The app ignores them and never edits them; they stay in the DB because the patcher still accepts them.
+
+### Passive skill set relations (V1)
+- Every time the app adds a `passive_skills` row, it also adds the matching `passive_skill_set_relations` row:
+  - `id` = the passive skill's ID
+  - `passive_skill_set_id` = the mod ID
+  - `passive_skill_id` = the passive skill's ID
+  - e.g. passive `2137942` → relation `(2137942, 137942, 2137942)`
+- Deleting a passive row also deletes its relation row, so nothing is left orphaned.
+- `created_at` / `updated_at` are filled the same way as for passive rows.
+
+### Passive skill set (V1)
+- Creating a mod also creates its `passive_skill_sets` row:
+  - `id` = the mod ID
+  - `name` = the passive name
+  - `itemized_description` = the passive's in-game description text, which I type into the mod (multi-line)
+  - `sougou_only_itemized_description` / `kobetu_only_itemized_description` are left empty (no existing row uses them)
+- Changing the mod's passive name or description updates this row.
+
+### Dropdowns (game-defined values)
+- `exec_timing_type`, `efficacy_type`, `target_type` and `calc_option` are dropdowns that show the number plus its meaning (e.g. `78 – Guard`).
+- The code → meaning lists are read directly from the `codes\*.txt` files, and I can also edit them inside the app as I discover new codes (edits are saved back to the same files).
+- Dropdowns should be searchable (type "guard" to jump to 78).
+- The starting lists come from the `codes` folder (see **Code Reference** below).
+
+### Efficacy details (V1)
+- When I pick an `efficacy_type`, the form uses `efficacy type.txt` to:
+  - **Relabel** `eff_value1`, `eff_value2`, `eff_value3` and `efficacy_values` to what they mean for that code (e.g. `90 – Critical Hit` → "Crit chance %", "% of DEF ignored"). Unused values are shown as "not used".
+  - **Show the code's description and notes** in a details panel beside the form (e.g. Guard: "Leave all 3 eff values at 0, use probability for chance…").
+  - Show the option lists inline where the file gives them (e.g. Type: 0 = AGL, 1 = TEQ…).
+- The same details panel works for `exec_timing_type`, `target_type` and `calc_option` (name + notes for the selected code).
+
+### Conditions builder (V1)
+How conditions work (confirmed from existing data):
+- Each condition is a row in `skill_causalities`: `causality_type` (from `causality conditions.txt`) + `cau_val1`, `cau_val2`, `cau_val3`.
+- A passive row points to its conditions through `causality_conditions` JSON:
+  - one condition: `{"source": "154976", "compiled": 154976}`
+  - OR: `{"source": "1317|2035", "compiled": ["|", 1317, 2035]}`
+  - AND: `{"source": "1595&141", "compiled": ["&", 1595, 141]}`
+  - grouped: `{"source": "2129|(1742&1743)", "compiled": ["|", 2129, ["&", 1742, 1743]]}`
+  - `source` is the readable expression; `compiled` is the same thing as a nested list (operator first).
+- No condition = `NULL`.
+
+What the app does:
+- On a passive row, I add one or more conditions. For each: pick the **causality type** from a searchable dropdown (e.g. `1 – HP is above %`), and the value fields relabel themselves (e.g. "HP Percent") using the causality file.
+- I combine conditions with **AND / OR**, with grouping in brackets.
+- The app creates the `skill_causalities` rows and writes both `source` and `compiled` correctly, so I never hand-write the JSON.
+- Causality IDs follow the same scheme as passives (confirmed by mod `154976`: causalities `154976`, `1154976` … `4154976`): `modID`, `1modID`, `2modID`, …
+- The same condition can be reused on several rows of a mod (e.g. rows `40154976` and `41154976` both use `154976`), so the app lets me pick one of the mod's existing conditions instead of making a duplicate.
+- Raw JSON stays editable for anything the builder can't express.
+
+Reusing the game's built-in conditions:
+- The game already has ~3,750 conditions of its own (see **Game Database** below), and I often reuse them instead of making new ones.
+- The builder lets me **search and pick a built-in condition** from the game DB. Each is shown in plain words using the causality file, e.g. `2122 – Card is in slot position (slot 0)` or `2380 – Collects Orb type bitset 63, 3 orbs`.
+- I can also just type a built-in ID; the app shows what it means, or warns if it doesn't exist anywhere.
+- New conditions I create must **never use an ID that exists in the game DB**, so I can't accidentally change a built-in condition the whole game uses.
+
+### Other linked fields
+- `sub_target_type_set_id` and `passive_skill_effect_id` are **typed manually** in V1. Smarter pickers come in later versions.
+
+### Fixed / default values
+- `exec_game_type` is always `0`, so it's pre-filled.
+- `created_at` / `updated_at` don't matter to the game, but **every row the app writes gets the accurate current date and time**, so I can track mod history.
+  - Format matches the real datetimes already in the DB: `YYYY-MM-DD HH:MM:SS` (e.g. `2026-11-30 17:09:00`).
+  - `created_at` is set when a row is added; `updated_at` is set when it's added and again every time it's edited.
+  - Applies to all three V1 tables.
+
+### Layout
+- **Form + table**: a form with labelled fields and dropdowns for the row being created, and a table underneath showing the mod's existing rows.
+
+### V1 speed-up features
+- **Saved templates**: save common setups (e.g. a Guard passive) and reuse them.
+- **Edit and delete** existing rows in the app, not just add.
+- **Search/filter** existing rows by name, ID or effect.
+
+### Tech stack
+- C# / .NET 10 + WPF (see `BuildPlan.md`). Source code lives in `dokkan_pulse\` in this folder.
+
+## Database Findings (from `mine 2.sqlite`)
+
+- The patches database is SQLite (`.sqlite`) and holds a copy of the game's table structure (~250 tables, most empty). `passive_skills` has 4,359 rows.
+- Real column names in `passive_skills` (the app must use these exactly):
+  `id, name, exec_timing_type, exec_game_type, efficacy_type, target_type, sub_target_type_set_id, passive_skill_effect_id, calc_option, turn, is_once, probability, causality_conditions, eff_value1, eff_value2, eff_value3, efficacy_values, created_at, updated_at`
+  - Note: `sub_target_type_set_id` (not `sub_target_type`) and `causality_conditions` (plural).
+- The ID scheme is confirmed by existing data: mod `137942` has rows `137942`, `1137942` … `17137942` (18 rows, prefix up to 17).
+- Every row of a mod shares the same `name` (e.g. all 18 rows of 137942 are "Strongest in the Universe").
+- `causality_conditions` is JSON in the form `{"source":"2122","compiled":2122}`. Conditions can be combined, e.g. `{"source":"2123|2124","compiled":["|",2123,2124]}`. The numbers are IDs in the `skill_causalities` table.
+- `efficacy_values` is usually `{}`.
+- `created_at` / `updated_at` hold a mix of plain numbers (2024, 2025, 2026, 2202…) and real datetimes, which confirms the game ignores them.
+- Values currently in use:
+  - `exec_timing_type`: 0, 1, 3, 4, 5, 6, 7, 9, 11, 12, 15
+  - `efficacy_type`: 44 different values (1–131)
+  - `target_type`: 0, 1, 2, 3, 4, 12, 13
+  - `calc_option`: 0, 1, 2, 3 (4 rows have a blank value, which may be a data error)
+- `passive_skill_set_relations` follows the rule above for mod 137942 (all 18 rows). About 1,200 older relation rows don't follow it; the app leaves those alone.
+- `passive_skill_sets` has one row per mod with `id` = mod ID, plus `name` (the passive name) and `itemized_description` (the passive's in-game description text).
+- Some recent mods use **7-digit** IDs, e.g. `7793057` ("Two Bodies Merging in One"), whose rows are `7793057`, `17793057` … `157793057`. Same scheme, one digit longer.
+- 175 different causality IDs are referenced by passives, but only 30 exist in `skill_causalities` in this DB. The rest (e.g. `113`, `2122`, `2380`) are the game's own built-in conditions, which already exist in the game.
+- Possible data problems spotted are listed under **To Do**.
+- Related tables for later versions: `battle_params`, `sub_target_type_sets` / `sub_target_types`, `passive_skill_effects`.
+
+## Game Database (`database_decrypted.db`)
+
+- A decrypted copy of the game's own data: 233 tables, e.g. 28,229 `passive_skills` rows.
+- The app opens it **read-only** as a reference, alongside my patches DB (which it writes to). I choose its location in settings, like the patches DB.
+- V1 uses only its `skill_causalities` table: 3,749 built-in conditions, IDs `4`–`3938`.
+  - 144 of the 175 condition IDs my passives use are built-in ones from here; 30 are my own (in `mine 2.sqlite`).
+  - Built-in IDs are all under 4,000, and my mod-based IDs are 6+ digits, so new conditions made by the app won't clash.
+- Later versions can use more of it (e.g. browsing official passives to copy from).
+
+## Code Reference (`codes` folder)
+
+Source files (tab-separated text) that seed the app's lookup file:
+
+| File | Used for | Contents |
+|---|---|---|
+| `exec timing types.txt` | `exec_timing_type` dropdown | 13 codes (1, 3–7, 9, 11, 12, 14, 15, 17, 18) with name + notes |
+| `efficacy type.txt` | `efficacy_type` dropdown | ~90 codes (1–131) with name, description, **what eff_value1/2/3 and efficacy_values mean for that code**, and notes |
+| `target types.txt` | `target_type` dropdown | 10 codes (1–5, 12–16) with name + notes |
+| `calc options.txt` | `calc_option` dropdown | 5 codes (0–4): add/subtract fixed, add/subtract %, equal |
+| `causality conditions.txt` | `skill_causalities.causality_type` dropdown in the conditions builder | ~68 condition types (0–67, 9001) with what cau_val1/2/3 mean |
+| `battle params.txt` | `battle_params` for efficacy 103 (Transformation) and 79 (Giant Form) (later versions) | what each param index means |
+
+Notes:
+- `target_type` **0** isn't in the file but is needed (efficacy 63 "Reduce Ki Cost" requires `target_type` = 0), so the dropdown includes `0 – None`.
+- Some codes are marked unused/obsolete (e.g. exec timing 17 "Does not exist anymore", target 5 "Completely unused"). They stay in the list but are greyed out.
+
+## To Do
+
+Data problems found in `mine 2.sqlite` (to fix by hand or in a later version; V1 only touches new mods):
+- [ ] Passive `193745`: broken JSON in `causality_conditions`: `{"source":"1193745",compiled:1193745}` (missing quotes around `compiled`).
+- [ ] 8 passives have an empty string in `causality_conditions` instead of `NULL`: `6167793`, `7467793`, `8137934`, `9137934`, `9467793`, `22167793`, `26167793`, `27138648`.
+- [ ] Passive `32167995`: `source` and `compiled` don't match: `{"source": "1679955", "compiled": 167995}`. `1679955` doesn't exist anywhere; `167995` does, so `source` is probably a typo.
+- [ ] Condition `2547` in my DB **overwrites a built-in game condition**: the game's `2547` is "HP below 70%", mine is "HP below 100%". Patching it changes every official card that uses `2547`. No passive in my DB references it, so it may be safe to delete.
+- [ ] 4 passives have a blank `calc_option` instead of a number.
+
+## Open Questions
+- (none right now)
