@@ -83,4 +83,13 @@ public sealed record ModIdCheck(long? ModId, string? Error, IReadOnlyList<IdClas
     public bool IsOk => Error == null;
 }
 
-public sealed class PatchDbException(string message) : Exception(message);
+public class PatchDbException(string message) : Exception(message);
+
+/// <summary>Another program (SQLiteStudio, DB Browser …) is holding a lock on the database.</summary>
+public sealed class DatabaseLockedException(string path) : PatchDbException(
+    $"\"{System.IO.Path.GetFileName(path)}\" is locked by another program. It probably has unsaved changes " +
+    "in SQLiteStudio or DB Browser: save them there (\"Commit\" / \"Write Changes\") or close the database, " +
+    "then try again. Nothing was changed.")
+{
+    public string DatabasePath { get; } = path;
+}

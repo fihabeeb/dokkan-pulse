@@ -378,3 +378,119 @@ public class GameReferenceTests(GameDbFixture fixture)
         Assert.False(File.Exists(fixture.GamePath + "-wal"));
     }
 }
+
+/// <summary>Fixes after milestone 4: locked DB, mods.json backups, CreateMod undo.</summary>
+[Collection(GameDbCollection.Name)]
+public class PatchDbSafetyTests(GameDbFixture game) : IDisposable
+{
+    private readonly PatchDbEnv _env = new(game.Game);
+    private PatchDb Db => _env.Db;
+
+    public void Dispose() => _env.Dispose();
+
+    private static PassiveInput Guard => new() { ExecTimingType = 1, EfficacyType = 78, TargetType = 1, Probability = 100 };
+
+    /// <summary>Like DB Browser / SQLiteStudio with unsaved edits: an open write transaction.</summary>
+    private Microsoft.Data.Sqlite.SqliteConnection HoldLock(string kind)
+    {
+        var other = _env.Open();
+        using var cmd = other.CreateCommand();
+        cmd.CommandText = $"BEGIN {kind}; UPDATE passive_skills SET turn = turn WHERE id = 5137942;";
+        cmd.ExecuteNonQuery();
+        return other;
+    }
+
+    [Theory]
+    [InlineData("IMMEDIATE")]   // unsaved changes in another program
+    [InlineData("EXCLUSIVE")]   // another program mid-commit: even reads are blocked
+    public void Locked_db_fails_within_about_two_seconds_with_a_clear_message(string kind)
+    {
+        var modId = Db.SuggestFreeModId(123456);
+        Db.CreateMod(modId, "", "Lock Test", "");
+        var backups = _env.Backups.BackupsOf(_env.PatchPath).Count;
+
+        using (HoldLock(kind))
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var ex = Assert.Throws<DatabaseLockedException>(() => Db.AddPassive(modId, Guard));
+            watch.Stop();
+
+            Assert.InRange(watch.Elapsed.TotalSeconds, 1.5, 4);
+            Assert.Contains("locked by another program", ex.Message);
+            Assert.Contains("SQLiteStudio or DB Browser", ex.Message);
+            Assert.Contains("Nothing was changed", ex.Message);
+        }
+
+        Assert.Empty(Db.GetPassives(modId));
+        Assert.Equal(backups, _env.Backups.BackupsOf(_env.PatchPath).Count);   // no pointless backup
+        Assert.Single(new[] { Db.AddPassive(modId, Guard) });                  // works once released
+    }
+
+    [Fact]
+    public void Creating_a_mod_on_a_locked_db_fails_cleanly()
+    {
+        var modId = Db.SuggestFreeModId(123456);
+        using (HoldLock("IMMEDIATE"))
+            Assert.Throws<DatabaseLockedException>(() => Db.CreateMod(modId, "", "Lock Test", ""));
+
+        Assert.Null(Db.GetSet(modId));
+        Assert.Empty(_env.Mods.Load());
+    }
+
+    [Fact]
+    public void Mods_json_is_backed_up_next_to_each_db_backup()
+    {
+        var first = Db.SuggestFreeModId(123456);
+        Db.CreateMod(first, "", "First", "");               // mods.json didn't exist yet → no companion
+        var firstBackup = Db.LastBackupPath!;
+        Assert.False(File.Exists(BackupService.CompanionPath(firstBackup, _env.Mods.FilePath)));
+
+        _env.Tick();
+        var second = Db.SuggestFreeModId(first + 1);
+        Db.CreateMod(second, "", "Second", "");
+        var companion = BackupService.CompanionPath(Db.LastBackupPath!, _env.Mods.FilePath);
+
+        Assert.EndsWith("_2026-11-30_170901.mods.json", companion);
+        var saved = new ModStore(companion).Load();
+        Assert.Equal([first], saved.Select(m => m.ModId));    // the list as it was before this save
+        Assert.Equal(2, _env.Mods.Load().Count);
+    }
+
+    [Fact]
+    public void Pruning_removes_the_mods_json_backup_with_its_db_backup()
+    {
+        using var env = new PatchDbEnv(game.Game, keepBackups: 2);
+        var modId = env.Db.SuggestFreeModId(123456);
+        env.Db.CreateMod(modId, "", "Prune Test", "");
+        for (var i = 0; i < 4; i++)
+        {
+            env.Tick();
+            env.Db.AddPassive(modId, Guard);
+        }
+
+        var kept = env.Backups.BackupsOf(env.PatchPath);
+        Assert.Equal(2, kept.Count);
+        var files = Directory.GetFiles(env.BackupsFolder).Select(Path.GetFileName).Order().ToList();
+        Assert.Equal(4, files.Count);   // 2 × (.sqlite + .mods.json)
+        Assert.All(kept, k => Assert.True(File.Exists(BackupService.CompanionPath(k, env.Mods.FilePath))));
+    }
+
+    [Fact]
+    public void Create_mod_removes_its_set_row_if_mods_json_cant_be_written()
+    {
+        var modId = Db.SuggestFreeModId(123456);
+        var sets = _env.Count("SELECT count(*) FROM passive_skill_sets");
+        Directory.CreateDirectory(_env.Mods.FilePath + ".tmp");   // makes the mods.json write fail
+
+        var ex = Assert.Throws<PatchDbException>(() => Db.CreateMod(modId, "", "Undo Test", ""));
+
+        Assert.Contains("Couldn't save mods.json", ex.Message);
+        Assert.Contains("nothing was left in the DB", ex.Message);
+        Assert.Null(Db.GetSet(modId));
+        Assert.Equal(sets, _env.Count("SELECT count(*) FROM passive_skill_sets"));
+        Assert.Empty(_env.Mods.Load());
+
+        Directory.Delete(_env.Mods.FilePath + ".tmp");
+        Assert.True(Db.CheckNewModId(modId.ToString()).IsOk);      // the ID is free again
+    }
+}

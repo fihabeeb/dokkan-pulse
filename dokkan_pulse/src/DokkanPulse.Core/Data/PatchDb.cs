@@ -141,7 +141,26 @@ public sealed class PatchDb
             ("$id", modId), ("$name", passiveName), ("$desc", NormalizeDescription(description)), ("$now", now)));
 
         var mod = new ModInfo(modId, string.IsNullOrWhiteSpace(displayName) ? $"{passiveName} – {modId}" : displayName.Trim(), now);
-        _mods.Add(mod);
+        try
+        {
+            _mods.Add(mod);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PatchDbException)
+        {
+            // Without its mods.json entry the app couldn't see or edit the mod, so undo the set row.
+            try
+            {
+                using var conn = Sql.Open(Path, readOnly: false);
+                Sql.Execute(conn, "DELETE FROM passive_skill_sets WHERE id = $id", ("$id", modId));
+            }
+            catch (Exception undo) when (undo is SqliteException or PatchDbException)
+            {
+                throw new PatchDbException(
+                    $"Couldn't save mods.json ({ex.Message}), and couldn't remove the passive_skill_sets row {modId} " +
+                    $"it had just added ({undo.Message}). Restore the backup {LastBackupPath} or delete that row by hand.");
+            }
+            throw new PatchDbException($"Couldn't save mods.json ({ex.Message}). The mod was not created; nothing was left in the DB.");
+        }
         return mod;
     }
 
@@ -291,21 +310,25 @@ public sealed class PatchDb
     // Internals
     // =====================================================================
 
-    /// <summary>Backup first (no backup → no write), then one transaction.</summary>
+    /// <summary>
+    /// One save: take the write lock (fails within ~2 s with a clear message if another program
+    /// holds it), back up the DB + mods.json (no backup → no write), then write in one transaction.
+    /// Taking the lock first means a locked DB never produces a pointless backup that would push
+    /// an older good one out of the kept set.
+    /// </summary>
     private void Save(Action<SqliteConnection> work)
     {
-        LastBackupPath = _backups.Backup(Path);
-
         using var conn = Sql.Open(Path, readOnly: false);
         Sql.Execute(conn, "BEGIN IMMEDIATE");
         try
         {
+            LastBackupPath = _backups.Backup(Path, _mods.FilePath);
             work(conn);
             Sql.Execute(conn, "COMMIT");
         }
         catch
         {
-            Sql.Execute(conn, "ROLLBACK");
+            try { Sql.Execute(conn, "ROLLBACK"); } catch (SqliteException) { } catch (PatchDbException) { }
             throw;
         }
     }

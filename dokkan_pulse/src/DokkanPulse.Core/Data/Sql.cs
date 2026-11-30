@@ -20,9 +20,32 @@ internal static class Sql
             DataSource = path,
             Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWrite, // never creates a file
             Pooling = false,
+            // While another program holds a lock, commands retry for this long, then fail.
+            DefaultTimeout = LockTimeoutSeconds,
         }.ToString());
-        conn.Open();
+        Guard(path, conn.Open);
         return conn;
+    }
+
+    /// <summary>How long to wait for another program's lock before giving up.</summary>
+    public const int LockTimeoutSeconds = 2;
+
+    /// <summary>SQLITE_BUSY (5) or SQLITE_LOCKED (6), including extended codes.</summary>
+    public static bool IsLockError(SqliteException ex) => (ex.SqliteErrorCode & 0xFF) is 5 or 6;
+
+    /// <summary>Runs an action, turning "database is locked" into a clear message.</summary>
+    public static void Guard(string path, Action action) => Guard(path, () => { action(); return 0; });
+
+    public static T Guard<T>(string path, Func<T> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (SqliteException ex) when (IsLockError(ex))
+        {
+            throw new DatabaseLockedException(path);
+        }
     }
 
     public static void RequireTables(SqliteConnection conn, string label, IEnumerable<string> tables)
@@ -44,23 +67,26 @@ internal static class Sql
     public static int Execute(SqliteConnection conn, string sql, params (string, object?)[] args)
     {
         using var cmd = Command(conn, sql, args);
-        return cmd.ExecuteNonQuery();
+        return Guard(conn.DataSource, cmd.ExecuteNonQuery);
     }
 
     public static T Scalar<T>(SqliteConnection conn, string sql, params (string, object?)[] args)
     {
         using var cmd = Command(conn, sql, args);
-        return (T)Convert.ChangeType(cmd.ExecuteScalar()!, typeof(T));
+        return (T)Convert.ChangeType(Guard(conn.DataSource, cmd.ExecuteScalar)!, typeof(T));
     }
 
     public static List<T> Query<T>(SqliteConnection conn, string sql, Func<SqliteDataReader, T> read,
         params (string, object?)[] args)
     {
-        using var cmd = Command(conn, sql, args);
-        using var r = cmd.ExecuteReader();
-        var list = new List<T>();
-        while (r.Read()) list.Add(read(r));
-        return list;
+        return Guard(conn.DataSource, () =>
+        {
+            using var cmd = Command(conn, sql, args);
+            using var r = cmd.ExecuteReader();
+            var list = new List<T>();
+            while (r.Read()) list.Add(read(r));
+            return list;
+        });
     }
 
     public static List<long> Ids(SqliteConnection conn, string table) =>
