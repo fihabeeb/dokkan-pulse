@@ -13,15 +13,14 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <Button DockPanel.Dock="Right" Content="Open" Command="{Binding OpenSelectedCommand}" Margin="6,0,0,0" />
                 <Button DockPanel.Dock="Right" Content="New mod…" Command="{Binding StartNewModCommand}"
-                        IsEnabled="{Binding CanUseDb}" Margin="6,0,0,0" FontWeight="SemiBold" />
+                        IsEnabled="{Binding CanUseDb}" Margin="6,0,0,0" Style="{StaticResource PrimaryButton}" />
                 <TextBlock DockPanel.Dock="Left" Text="Search:" Style="{StaticResource FieldLabel}" />
                 <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
             </DockPanel>
-            <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" Foreground="#666" TextWrapping="Wrap"
+            <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" Style="{StaticResource MutedText}" TextWrapping="Wrap"
                        Text="Only mods created in the app are listed. Mods made before the app stay in the DB untouched." />
             <DataGrid x:Name="Grid" ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}"
-                      AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
-                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEE"
+                      Style="{StaticResource ListGrid}"
                       MouseDoubleClick="Grid_MouseDoubleClick" KeyDown="Grid_KeyDown">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Mod ID" Binding="{Binding ModId}" Width="90" />
@@ -35,8 +34,7 @@
         </DockPanel>
 
         <!-- New mod panel -->
-        <Border Grid.Column="1" Width="430" Margin="16,0,0,0" Padding="14" Background="#F9FAFB"
-                BorderBrush="#DDD" BorderThickness="1" CornerRadius="4"
+        <Border Grid.Column="1" Width="430" Margin="16,0,0,0" Padding="14" Style="{StaticResource Card}"
                 DataContext="{Binding NewMod}" Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
             <StackPanel>
                 <TextBlock Text="New mod" Style="{StaticResource SectionTitle}" />
@@ -51,10 +49,10 @@
                 <TextBlock Text="{Binding CheckMessage}" TextWrapping="Wrap" Margin="0,0,0,10">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="#B91C1C" />
+                            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IdIsOk}" Value="True">
-                                    <Setter Property="Foreground" Value="#15803D" />
+                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -72,10 +70,10 @@
                          AcceptsReturn="True" TextWrapping="Wrap" Height="150" VerticalContentAlignment="Top"
                          VerticalScrollBarVisibility="Auto" />
 
-                <TextBlock Text="{Binding Error}" Foreground="#B91C1C" TextWrapping="Wrap" Margin="0,0,0,8"
+                <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" Margin="0,0,0,8"
                            Visibility="{Binding Error, Converter={StaticResource EmptyToCollapsed}}" />
                 <StackPanel Orientation="Horizontal">
-                    <Button Content="Create mod" Command="{Binding CreateCommand}" FontWeight="SemiBold" />
+                    <Button Content="Create mod" Command="{Binding CreateCommand}" Style="{StaticResource PrimaryButton}" />
                     <Button Content="Cancel" Command="{Binding CancelCommand}" />
                 </StackPanel>
             </StackPanel>

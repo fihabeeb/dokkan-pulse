@@ -9,15 +9,15 @@
                  LostKeyboardFocus="Box_LostKeyboardFocus"
                  PreviewMouseLeftButtonDown="Box_PreviewMouseLeftButtonDown" />
         <TextBlock Text="▾" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
-                   Foreground="#777" IsHitTestVisible="False" />
+                   Foreground="{DynamicResource MutedTextBrush}" IsHitTestVisible="False" />
         <Popup x:Name="Pop" PlacementTarget="{Binding ElementName=Box}" Placement="Bottom"
                StaysOpen="True" AllowsTransparency="True" Focusable="False"
                MinWidth="{Binding ActualWidth, ElementName=Box}">
-            <Border Background="White" BorderBrush="#8A8A8A" BorderThickness="1" MinWidth="380">
+            <Border Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1" MinWidth="380">
                 <ListBox x:Name="Items" MaxHeight="340" Focusable="False" BorderThickness="0"
                          PreviewMouseLeftButtonUp="Items_PreviewMouseLeftButtonUp">
                     <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                             <Setter Property="Focusable" Value="False" />
                             <Setter Property="Padding" Value="4,2" />
                         </Style>
@@ -27,7 +27,7 @@
                             <TextBlock x:Name="Label" Text="{Binding Display}" />
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsObsolete}" Value="True">
-                                    <Setter TargetName="Label" Property="Foreground" Value="#9A9A9A" />
+                                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
                                     <Setter TargetName="Label" Property="FontStyle" Value="Italic" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsSynthetic}" Value="True">

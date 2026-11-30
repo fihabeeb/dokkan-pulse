@@ -16,7 +16,7 @@
 
     <DockPanel>
         <!-- Top bar: which databases are open -->
-        <Border DockPanel.Dock="Top" Background="#F3F4F6" BorderBrush="#DDD" BorderThickness="0,0,0,1" Padding="12,5">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource TopBarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,5">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -31,25 +31,25 @@
                     <Run Text="Patches DB:" FontWeight="SemiBold" /> <Run Text="{Binding PatchDbPath, Mode=OneWay}" />
                 </TextBlock>
                 <Button Grid.Column="2" Content="Open…" Command="{Binding ChoosePatchDbCommand}" Margin="6,0,20,0" />
-                <TextBlock Grid.Column="3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#555"
+                <TextBlock Grid.Column="3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedTextBrush}"
                            ToolTip="{Binding GameDbPath}">
                     <Run Text="Game DB (read-only):" FontWeight="SemiBold" /> <Run Text="{Binding GameDbPath, Mode=OneWay}" />
                 </TextBlock>
                 <Button Grid.Column="4" Content="Choose…" Command="{Binding ChooseGameDbCommand}" Margin="6,0,0,0" />
             </Grid>
         </Border>
-        <Border DockPanel.Dock="Top" Background="#FFF7ED" Padding="12,3"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource WarningBackgroundBrush}" Padding="12,3"
                 Visibility="{Binding SandboxNote, Converter={StaticResource EmptyToCollapsed}}">
-            <TextBlock Text="{Binding SandboxNote}" Foreground="#B45309" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding SandboxNote}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" />
         </Border>
 
         <!-- Problems: missing files etc. -->
-        <Border DockPanel.Dock="Top" Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="0,0,0,1" Padding="12,6"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackgroundBrush}" BorderBrush="{DynamicResource ErrorBorderBrush}" BorderThickness="0,0,0,1" Padding="12,6"
                 Visibility="{Binding HasProblems, Converter={StaticResource BoolToVisibility}}">
             <ItemsControl ItemsSource="{Binding Problems}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock Text="{Binding StringFormat='⚠ {0}'}" Foreground="#991B1B" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding StringFormat='⚠ {0}'}" Style="{StaticResource ErrorText}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

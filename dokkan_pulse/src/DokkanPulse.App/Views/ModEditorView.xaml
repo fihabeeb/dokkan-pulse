@@ -7,13 +7,6 @@
         <Style x:Key="ValueLabel" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
             <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
         </Style>
-        <Style x:Key="OptionPicker" TargetType="ComboBox">
-            <Setter Property="DockPanel.Dock" Value="Right" />
-            <Setter Property="Width" Value="130" />
-            <Setter Property="Margin" Value="6,0,0,0" />
-            <Setter Property="DisplayMemberPath" Value="Display" />
-            <Setter Property="ToolTip" Value="Pick an option to fill the value" />
-        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -24,7 +17,7 @@
         </Grid.RowDefinitions>
 
         <!-- ============ Mod details ============ -->
-        <Border Padding="10,8" Background="#F9FAFB" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Margin="0,0,0,8">
+        <Border Padding="10,8" Style="{StaticResource Card}" Margin="0,0,0,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -60,33 +53,22 @@
                 <ColumnDefinition Width="380" />
             </Grid.ColumnDefinitions>
 
-            <Border Padding="12" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4">
+            <Border Padding="12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding FormTitle}" Style="{StaticResource SectionTitle}" />
 
                     <!-- Buttons + message -->
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Add as new row" Command="{Binding AddNewCommand}" FontWeight="SemiBold" />
+                            <Button Content="Add as new row" Command="{Binding AddNewCommand}" Style="{StaticResource PrimaryButton}" />
                             <Button Content="Save changes" Command="{Binding SaveChangesCommand}" />
                             <Button Content="Copy to new" Command="{Binding NewFromThisCommand}"
                                     Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Clear" Command="{Binding ClearCommand}" />
-                            <Button Content="Delete row" Command="{Binding DeleteCommand}" Foreground="#B91C1C" Margin="18,0,0,0" />
+                            <Button Content="Delete row" Command="{Binding DeleteCommand}" Style="{StaticResource DangerButton}" Margin="18,0,0,0" />
                         </StackPanel>
-                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0"
-                                   Visibility="{Binding Message, Converter={StaticResource EmptyToCollapsed}}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="#15803D" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding MessageIsError}" Value="True">
-                                            <Setter Property="Foreground" Value="#B91C1C" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                        <TextBlock Text="{Binding Message}" Style="{StaticResource StatusMessage}" Margin="0,8,0,0"
+                                   Visibility="{Binding Message, Converter={StaticResource EmptyToCollapsed}}" />
                     </StackPanel>
 
                     <!-- Fields. Each field's container has Tag = column name, for the details panel. -->
@@ -183,7 +165,7 @@
                                          Text="{Binding ConditionsText, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="Condition IDs joined with &amp; (AND) / | (OR), brackets for groups, e.g. 2122|(1742&amp;1743). new1, new2 … are new conditions from the builder. Blank = none." />
                             </DockPanel>
-                            <TextBlock Text="{Binding ConditionsPreview}" Foreground="#555" FontFamily="Consolas" FontSize="12"
+                            <TextBlock Text="{Binding ConditionsPreview}" Foreground="{DynamicResource MutedTextBrush}" FontFamily="Consolas" FontSize="12"
                                        Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Grid>
@@ -191,8 +173,7 @@
             </Border>
 
             <!-- Details panel -->
-            <Border Grid.Column="1" Margin="10,0,0,0" Padding="12" Background="#FFFBEB" BorderBrush="#F5D98B"
-                    BorderThickness="1" CornerRadius="4">
+            <Border Grid.Column="1" Margin="10,0,0,0" Padding="12" Style="{StaticResource NoteCard}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding DetailsTitle}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
                     <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="330">
@@ -208,7 +189,7 @@
                                     </Border>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding Highlight}" Value="True">
-                                            <Setter TargetName="Box" Property="Background" Value="#FDE68A" />
+                                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource NoteHighlightBrush}" />
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
                                 </DataTemplate>
@@ -222,21 +203,19 @@
         <!-- ============ The mod's passive rows ============ -->
         <DockPanel Grid.Row="2">
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}">
-                <Run Text="Passive rows" /> <Run Text="{Binding Rows.Count, Mode=OneWay, StringFormat='({0})'}" Foreground="#666" FontWeight="Normal" />
-                <Run Text="– click a row to edit it" Foreground="#666" FontWeight="Normal" FontSize="12" />
+                <Run Text="Passive rows" /> <Run Text="{Binding Rows.Count, Mode=OneWay, StringFormat='({0})'}" Foreground="{DynamicResource MutedTextBrush}" FontWeight="Normal" />
+                <Run Text="– click a row to edit it" Foreground="{DynamicResource MutedTextBrush}" FontWeight="Normal" FontSize="12" />
             </TextBlock>
-            <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
-                      AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
-                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEE">
+            <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Style="{StaticResource ListGrid}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="90" />
                     <DataGridTextColumn Header="Timing" Binding="{Binding Timing}" Width="1.3*" />
                     <DataGridTextColumn Header="Effect" Binding="{Binding Effect}" Width="1.6*" />
                     <DataGridTextColumn Header="Target" Binding="{Binding Target}" Width="1.1*" />
                     <DataGridTextColumn Header="Calc" Binding="{Binding Calc}" Width="0.9*" />
-                    <DataGridTextColumn Header="Turn" Binding="{Binding Row.Turn}" Width="45" />
-                    <DataGridTextColumn Header="Prob" Binding="{Binding Row.Probability}" Width="45" />
-                    <DataGridCheckBoxColumn Header="Once" Binding="{Binding Row.IsOnce}" Width="45" />
+                    <DataGridTextColumn Header="Turn" Binding="{Binding Row.Turn}" Width="58" />
+                    <DataGridTextColumn Header="Prob" Binding="{Binding Row.Probability}" Width="58" />
+                    <DataGridCheckBoxColumn Header="Once" Binding="{Binding Row.IsOnce}" Width="60" />
                     <DataGridTextColumn Header="eff 1" Binding="{Binding Row.EffValue1}" Width="60" />
                     <DataGridTextColumn Header="eff 2" Binding="{Binding Row.EffValue2}" Width="60" />
                     <DataGridTextColumn Header="eff 3" Binding="{Binding Row.EffValue3}" Width="60" />
