@@ -16,6 +16,14 @@ public abstract record ConditionNode
     /// <summary>Every skill_causalities ID in the tree, in order (may repeat).</summary>
     public abstract IEnumerable<long> Ids();
 
+    /// <summary>A copy of the tree with every ID passed through <paramref name="map"/>.</summary>
+    public ConditionNode MapIds(Func<long, long> map) => this switch
+    {
+        ConditionRef r => new ConditionRef(map(r.Id)),
+        ConditionGroup g => new ConditionGroup(g.Op, g.Items.Select(i => i.MapIds(map)).ToList()),
+        _ => throw new InvalidOperationException(),
+    };
+
     public static ConditionNode Ref(long id) => new ConditionRef(id);
     public static ConditionNode And(params ConditionNode[] items) => new ConditionGroup(ConditionOp.And, items);
     public static ConditionNode Or(params ConditionNode[] items) => new ConditionGroup(ConditionOp.Or, items);
