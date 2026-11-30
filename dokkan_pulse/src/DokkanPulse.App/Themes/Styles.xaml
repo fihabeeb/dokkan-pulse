@@ -4,17 +4,55 @@
     Fluent ones so the Fluent look is kept.
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- ===== Type scale: use these, never a one-off FontSize ===== -->
+    <FontFamily x:Key="UiFont">Segoe UI</FontFamily>
+    <FontFamily x:Key="MonoFont">Consolas</FontFamily>
+    <sys:Double x:Key="PageTitleSize">20</sys:Double>
+    <sys:Double x:Key="SectionTitleSize">15</sys:Double>
+    <sys:Double x:Key="BodySize">13</sys:Double>
+    <sys:Double x:Key="CaptionSize">12</sys:Double>
+
+    <!-- ===== Spacing scale: 4 / 8 / 12 / 16, never a one-off margin =====
+         BelowN / AboveN / LeftN / RightN = a gap of N on that side; PadN = N all round. -->
+    <Thickness x:Key="Below4">0,0,0,4</Thickness>
+    <Thickness x:Key="Below8">0,0,0,8</Thickness>
+    <Thickness x:Key="Below12">0,0,0,12</Thickness>
+    <Thickness x:Key="Above4">0,4,0,0</Thickness>
+    <Thickness x:Key="Above8">0,8,0,0</Thickness>
+    <Thickness x:Key="Above12">0,12,0,0</Thickness>
+    <Thickness x:Key="Left8">8,0,0,0</Thickness>
+    <Thickness x:Key="Left12">12,0,0,0</Thickness>
+    <Thickness x:Key="Left16">16,0,0,0</Thickness>
+    <Thickness x:Key="Right4">0,0,4,0</Thickness>
+    <Thickness x:Key="Right8">0,0,8,0</Thickness>
+    <Thickness x:Key="Right12">0,0,12,0</Thickness>
+    <Thickness x:Key="Right16">0,0,16,0</Thickness>
+    <Thickness x:Key="Pad4">4</Thickness>
+    <Thickness x:Key="Pad8">8</Thickness>
+    <Thickness x:Key="Pad12">12</Thickness>
+    <Thickness x:Key="Pad16">16</Thickness>
+    <!-- cards and bars: 12 across, 8 / 4 down -->
+    <Thickness x:Key="PadCard">12,8</Thickness>
+    <Thickness x:Key="PadBar">12,4</Thickness>
+
+    <!-- ===== Form grid: every label / field form uses these ===== -->
+    <sys:Double x:Key="FieldHeight">26</sys:Double>
+    <GridLength x:Key="FormRowHeight">34</GridLength>      <!-- field + 8 gap -->
+    <GridLength x:Key="FormLabelWidth">170</GridLength>
+    <GridLength x:Key="FormGutterWidth">16</GridLength>     <!-- between two label/field pairs -->
 
     <!-- ===== Controls (compact) ===== -->
     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Padding" Value="10,3" />
-        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Padding" Value="12,3" />
+        <Setter Property="Margin" Value="{StaticResource Right8}" />
         <Setter Property="MinWidth" Value="70" />
         <Setter Property="MinHeight" Value="26" />
     </Style>
     <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-        <Setter Property="Padding" Value="5,2" />
+        <Setter Property="Padding" Value="4,2" />
         <Setter Property="MinHeight" Value="26" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
@@ -25,8 +63,8 @@
 
     <!-- Main action of a form (e.g. "Add as new row", "Create mod"): orange -->
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
-        <Setter Property="Padding" Value="10,3" />
-        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Padding" Value="12,3" />
+        <Setter Property="Margin" Value="{StaticResource Right8}" />
         <Setter Property="MinWidth" Value="70" />
         <Setter Property="MinHeight" Value="26" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -49,7 +87,8 @@
     <Style x:Key="OptionPicker" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
         <Setter Property="DockPanel.Dock" Value="Right" />
         <Setter Property="Width" Value="130" />
-        <Setter Property="Margin" Value="6,0,0,0" />
+        <Setter Property="Height" Value="{StaticResource FieldHeight}" />
+        <Setter Property="Margin" Value="{StaticResource Left8}" />
         <Setter Property="DisplayMemberPath" Value="Display" />
         <Setter Property="ToolTip" Value="Pick an option to fill the value" />
     </Style>
@@ -69,18 +108,46 @@
     </Style>
 
     <!-- ===== Text ===== -->
-    <Style x:Key="FieldLabel" TargetType="TextBlock">
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="0,0,8,0" />
+    <!-- Page title: the one big heading of a screen (e.g. "Mod 123456") -->
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource PageTitleSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- Section header: every titled block (cards, lists, panels) uses this, 8 below -->
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource SectionTitleSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="{StaticResource Below8}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
-    <Style x:Key="SectionTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="15" />
+    <!-- Small heading inside a section (e.g. "eff_value1" in the details panel, "source:" in the preview) -->
+    <Style x:Key="SubHeading" TargetType="TextBlock">
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <!-- Label above a field: semibold, 4 below -->
+    <Style x:Key="FieldHeading" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="{StaticResource Below4}" />
+    </Style>
+    <!-- Label left of a field in a form grid -->
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="{StaticResource Right8}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style x:Key="MutedText" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    </Style>
+    <!-- Caption: small muted hint text -->
+    <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+        <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="MonoCaption" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+        <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
+        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style x:Key="ErrorText" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />

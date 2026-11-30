@@ -4,7 +4,7 @@
         xmlns:vm="clr-namespace:DokkanPulse.App.ViewModels"
         xmlns:views="clr-namespace:DokkanPulse.App.Views"
         Title="Dokkan Pulse" Height="860" Width="1360" MinWidth="1000" MinHeight="600" WindowState="Maximized"
-        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13">
+        WindowStartupLocation="CenterScreen" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}">
     <Window.Resources>
         <DataTemplate DataType="{x:Type vm:ModsListViewModel}">
             <views:ModsListView />
@@ -16,7 +16,7 @@
 
     <DockPanel>
         <!-- Top bar: which databases are open -->
-        <Border DockPanel.Dock="Top" Background="{DynamicResource TopBarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,5">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource TopBarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="{StaticResource PadBar}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -25,26 +25,26 @@
                     <ColumnDefinition Width="2*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="Dokkan Pulse" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,20,0" />
+                <TextBlock Text="Dokkan Pulse" Style="{StaticResource SectionTitle}" Margin="{StaticResource Right16}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding PatchDbPath}">
                     <Run Text="Patches DB:" FontWeight="SemiBold" /> <Run Text="{Binding PatchDbPath, Mode=OneWay}" />
                 </TextBlock>
-                <Button Grid.Column="2" Content="Open…" Command="{Binding ChoosePatchDbCommand}" Margin="6,0,20,0" />
+                <Button Grid.Column="2" Content="Open…" Command="{Binding ChoosePatchDbCommand}" Margin="8,0,16,0" />
                 <TextBlock Grid.Column="3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedTextBrush}"
                            ToolTip="{Binding GameDbPath}">
                     <Run Text="Game DB (read-only):" FontWeight="SemiBold" /> <Run Text="{Binding GameDbPath, Mode=OneWay}" />
                 </TextBlock>
-                <Button Grid.Column="4" Content="Choose…" Command="{Binding ChooseGameDbCommand}" Margin="6,0,0,0" />
+                <Button Grid.Column="4" Content="Choose…" Command="{Binding ChooseGameDbCommand}" Margin="{StaticResource Left8}" />
             </Grid>
         </Border>
-        <Border DockPanel.Dock="Top" Background="{DynamicResource WarningBackgroundBrush}" Padding="12,3"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource WarningBackgroundBrush}" Padding="{StaticResource PadBar}"
                 Visibility="{Binding SandboxNote, Converter={StaticResource EmptyToCollapsed}}">
             <TextBlock Text="{Binding SandboxNote}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" />
         </Border>
 
         <!-- Problems: missing files etc. -->
-        <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackgroundBrush}" BorderBrush="{DynamicResource ErrorBorderBrush}" BorderThickness="0,0,0,1" Padding="12,6"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackgroundBrush}" BorderBrush="{DynamicResource ErrorBorderBrush}" BorderThickness="0,0,0,1" Padding="{StaticResource PadBar}"
                 Visibility="{Binding HasProblems, Converter={StaticResource BoolToVisibility}}">
             <ItemsControl ItemsSource="{Binding Problems}">
                 <ItemsControl.ItemTemplate>
@@ -55,6 +55,6 @@
             </ItemsControl>
         </Border>
 
-        <ContentControl Content="{Binding CurrentPage}" Margin="10" Focusable="False" />
+        <ContentControl Content="{Binding CurrentPage}" Margin="{StaticResource Pad12}" Focusable="False" />
     </DockPanel>
 </Window>

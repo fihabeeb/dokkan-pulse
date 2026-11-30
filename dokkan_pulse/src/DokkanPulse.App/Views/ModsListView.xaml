@@ -10,14 +10,14 @@
         <!-- Mods list -->
         <DockPanel>
             <TextBlock DockPanel.Dock="Top" Text="Your mods" Style="{StaticResource SectionTitle}" />
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" Content="Open" Command="{Binding OpenSelectedCommand}" Margin="6,0,0,0" />
+            <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Below8}">
+                <Button DockPanel.Dock="Right" Content="Open" Command="{Binding OpenSelectedCommand}" Margin="{StaticResource Left8}" />
                 <Button DockPanel.Dock="Right" Content="New mod…" Command="{Binding StartNewModCommand}"
-                        IsEnabled="{Binding CanUseDb}" Margin="6,0,0,0" Style="{StaticResource PrimaryButton}" />
+                        IsEnabled="{Binding CanUseDb}" Margin="{StaticResource Left8}" Style="{StaticResource PrimaryButton}" />
                 <TextBlock DockPanel.Dock="Left" Text="Search:" Style="{StaticResource FieldLabel}" />
                 <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
             </DockPanel>
-            <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" Style="{StaticResource MutedText}" TextWrapping="Wrap"
+            <TextBlock DockPanel.Dock="Bottom" Margin="{StaticResource Above8}" Style="{StaticResource Caption}"
                        Text="Only mods created in the app are listed. Mods made before the app stay in the DB untouched." />
             <DataGrid x:Name="Grid" ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}"
                       Style="{StaticResource ListGrid}"
@@ -34,19 +34,19 @@
         </DockPanel>
 
         <!-- New mod panel -->
-        <Border Grid.Column="1" Width="430" Margin="16,0,0,0" Padding="14" Style="{StaticResource Card}"
+        <Border Grid.Column="1" Width="430" Margin="{StaticResource Left16}" Padding="{StaticResource Pad16}" Style="{StaticResource Card}"
                 DataContext="{Binding NewMod}" Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
             <StackPanel>
                 <TextBlock Text="New mod" Style="{StaticResource SectionTitle}" />
 
-                <TextBlock Text="Mod ID (6 digits)" FontWeight="SemiBold" />
-                <DockPanel Margin="0,2,0,2">
-                    <Button DockPanel.Dock="Right" Command="{Binding UseSuggestedCommand}" Margin="6,0,0,0"
+                <TextBlock Text="Mod ID (6 digits)" Style="{StaticResource FieldHeading}" />
+                <DockPanel Margin="{StaticResource Below4}">
+                    <Button DockPanel.Dock="Right" Command="{Binding UseSuggestedCommand}" Margin="{StaticResource Left8}"
                             Content="{Binding SuggestedId}" ContentStringFormat="Use {0}"
                             Visibility="{Binding SuggestedId, Converter={StaticResource NullToCollapsed}}" />
-                    <TextBox Text="{Binding ModIdText, UpdateSourceTrigger=PropertyChanged}" FontSize="15" />
+                    <TextBox Text="{Binding ModIdText, UpdateSourceTrigger=PropertyChanged}" FontSize="{StaticResource SectionTitleSize}" />
                 </DockPanel>
-                <TextBlock Text="{Binding CheckMessage}" TextWrapping="Wrap" Margin="0,0,0,10">
+                <TextBlock Text="{Binding CheckMessage}" TextWrapping="Wrap" Margin="{StaticResource Below12}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
@@ -59,18 +59,18 @@
                     </TextBlock.Style>
                 </TextBlock>
 
-                <TextBlock Text="Passive name (fills every row's name)" FontWeight="SemiBold" />
-                <TextBox Text="{Binding PassiveName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10" />
+                <TextBlock Text="Passive name (fills every row's name)" Style="{StaticResource FieldHeading}" />
+                <TextBox Text="{Binding PassiveName, UpdateSourceTrigger=PropertyChanged}" Margin="{StaticResource Below12}" />
 
-                <TextBlock Text="Display name in the app (optional)" FontWeight="SemiBold" />
-                <TextBox Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10" />
+                <TextBlock Text="Display name in the app (optional)" Style="{StaticResource FieldHeading}" />
+                <TextBox Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" Margin="{StaticResource Below12}" />
 
-                <TextBlock Text="In-game description (itemized_description)" FontWeight="SemiBold" />
-                <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,10"
+                <TextBlock Text="In-game description (itemized_description)" Style="{StaticResource FieldHeading}" />
+                <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Margin="{StaticResource Below12}"
                          AcceptsReturn="True" TextWrapping="Wrap" Height="150" VerticalContentAlignment="Top"
                          VerticalScrollBarVisibility="Auto" />
 
-                <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" Margin="0,0,0,8"
+                <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" Margin="{StaticResource Below8}"
                            Visibility="{Binding Error, Converter={StaticResource EmptyToCollapsed}}" />
                 <StackPanel Orientation="Horizontal">
                     <Button Content="Create mod" Command="{Binding CreateCommand}" Style="{StaticResource PrimaryButton}" />
