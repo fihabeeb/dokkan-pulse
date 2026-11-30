@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using DokkanPulse.Core.Codes;
 
 namespace DokkanPulse.App.Controls;
@@ -26,10 +27,74 @@ public partial class CodePicker : UserControl
     private bool _settingText;
     private bool _typed;
 
+    // The list is a Popup with StaysOpen="True": with StaysOpen="False" the mouse-up that ends
+    // the click opening it counts as a click outside and closes it straight away. So we close it
+    // ourselves: Esc, picking an item, the box losing keyboard focus, the window being
+    // deactivated/moved/resized, a click anywhere in the window outside the box, or a click on
+    // the box while the list is open (like a normal dropdown).
+    private Window? _window;
+
     public CodePicker()
     {
         InitializeComponent();
         Pop.Closed += (_, _) => { if (!Box.IsKeyboardFocusWithin) _typed = false; };
+        Loaded += (_, _) => HookWindow(Window.GetWindow(this));
+        Unloaded += (_, _) => { Close(); HookWindow(null); };
+    }
+
+    /// <summary>True while the list is showing.</summary>
+    internal bool IsListOpen => Pop.IsOpen;
+
+    private void HookWindow(Window? window)
+    {
+        if (_window == window) return;
+        if (_window != null)
+        {
+            _window.PreviewMouseDown -= Window_PreviewMouseDown;
+            _window.PreviewMouseWheel -= Window_PreviewMouseWheel;
+            _window.Deactivated -= Window_Closes;
+            _window.LocationChanged -= Window_Closes;
+            _window.SizeChanged -= Window_Closes;
+            _window.StateChanged -= Window_Closes;
+        }
+        _window = window;
+        if (_window != null)
+        {
+            _window.PreviewMouseDown += Window_PreviewMouseDown;
+            _window.PreviewMouseWheel += Window_PreviewMouseWheel;
+            _window.Deactivated += Window_Closes;
+            _window.LocationChanged += Window_Closes;
+            _window.SizeChanged += Window_Closes;
+            _window.StateChanged += Window_Closes;
+        }
+    }
+
+    private void Close() => Pop.IsOpen = false;
+
+    private void Window_Closes(object? sender, EventArgs e) => Close();
+
+    /// <summary>
+    /// True when the element is the box or the list. Clicks in the list (its own popup window)
+    /// are routed on through the window too, so the list must count as inside.
+    /// </summary>
+    internal bool IsInPicker(DependencyObject? element)
+    {
+        for (var d = element; d != null; d = d is Visual or System.Windows.Media.Media3D.Visual3D
+                 ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d == Box || d == Pop.Child) return true;
+        return false;
+    }
+
+    /// <summary>A click anywhere in the window outside the box and the list closes the list (the box's own clicks toggle it).</summary>
+    internal void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Pop.IsOpen && !IsInPicker(e.OriginalSource as DependencyObject)) Close();
+    }
+
+    /// <summary>Scrolling the page would leave the list floating away from its box.</summary>
+    private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (Pop.IsOpen) Close();
     }
 
     public CodeList? List
@@ -90,15 +155,22 @@ public partial class CodePicker : UserControl
         Open("");
     }
 
-    private void Box_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void Box_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => ClickBox(e);
+
+    /// <summary>
+    /// First click: focus + select all (which opens the list). Later clicks toggle the list,
+    /// like a normal dropdown, and still place the caret.
+    /// </summary>
+    internal void ClickBox(RoutedEventArgs? e = null)
     {
         if (Box.IsKeyboardFocusWithin)
         {
-            if (!Pop.IsOpen) Open(_typed ? Box.Text : "");
+            if (Pop.IsOpen) Close();
+            else Open(_typed ? Box.Text.Trim() : "");
             return;
         }
-        Box.Focus();          // first click: focus + select all instead of placing the caret
-        e.Handled = true;
+        Box.Focus();
+        if (e != null) e.Handled = true;
     }
 
     private void Box_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)

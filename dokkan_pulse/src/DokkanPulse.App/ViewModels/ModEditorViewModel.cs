@@ -382,6 +382,12 @@ public sealed partial class ModEditorViewModel : ObservableObject
         var input = BuildInput(out var error);
         if (input == null) { Show(error, isError: true); return; }
 
+        if (Db.IsUnchanged(id, input))
+        {
+            _savedForm = CurrentForm();     // e.g. "05" typed over "5": same row, nothing to discard
+            Show($"No changes to save in passive {id}.", isError: false);
+            return;
+        }
         if (Run(() => Db.UpdatePassive(id, input), $"Saved passive {id}."))
         {
             _savedForm = CurrentForm();

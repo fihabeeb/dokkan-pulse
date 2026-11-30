@@ -276,6 +276,10 @@ public sealed class PatchDb
         newConditions ??= [];
         ValidateInput(input, newConditions);
 
+        // Nothing to change: no backup, no write, updated_at stays as it is.
+        if (newConditions.Count == 0 && GetPassive(passiveId) is { } current && Matches(current, input))
+            return current;
+
         var now = _clock.Timestamp();
         Save(conn =>
         {
@@ -291,6 +295,35 @@ public sealed class PatchDb
         });
 
         return GetPassive(passiveId)!;
+    }
+
+    /// <summary>
+    /// True when saving <paramref name="input"/> over <paramref name="passiveId"/> would change nothing.
+    /// </summary>
+    public bool IsUnchanged(long passiveId, PassiveInput input) =>
+        GetPassive(passiveId) is { } current && Matches(current, input);
+
+    /// <summary>
+    /// True when writing the input would leave every column UpdatePassive sets as it is.
+    /// Conditions count as equal when they mean the same thing (same tree), even if the
+    /// stored JSON is spaced differently; broken stored JSON never matches.
+    /// </summary>
+    public static bool Matches(PassiveRow row, PassiveInput input)
+    {
+        var values = string.IsNullOrWhiteSpace(input.EfficacyValues) ? "{}" : input.EfficacyValues.Trim();
+        if (row.ExecTimingType != input.ExecTimingType || row.ExecGameType != 0 ||
+            row.EfficacyType != input.EfficacyType || row.TargetType != input.TargetType ||
+            row.SubTargetTypeSetId != input.SubTargetTypeSetId || row.PassiveSkillEffectId != input.PassiveSkillEffectId ||
+            row.CalcOption != input.CalcOption || row.Turn != input.Turn || row.IsOnce != input.IsOnce ||
+            row.Probability != input.Probability || row.EffValue1 != input.EffValue1 ||
+            row.EffValue2 != input.EffValue2 || row.EffValue3 != input.EffValue3 ||
+            row.EfficacyValues != values)
+            return false;
+
+        var wanted = ConditionExpression.ToColumnValue(input.Conditions);
+        if (row.CausalityConditions == wanted) return true;
+        return ConditionExpression.TryFromColumnValue(row.CausalityConditions, out var stored, out _) &&
+               ConditionExpression.ToColumnValue(stored) == wanted;
     }
 
     /// <summary>Deletes a passive row and its relation row, plus any of the mod's own conditions no longer used.</summary>

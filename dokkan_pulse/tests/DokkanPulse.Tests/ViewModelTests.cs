@@ -406,6 +406,24 @@ public sealed class ViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Save_changes_without_changes_does_nothing()
+    {
+        var vm = EditingFirstOfTwo();
+        var id = vm.Rows[0].Id;
+        var before = _services.Db!.GetPassive(id)!;
+        var backups = Directory.GetFiles(_services.BackupsFolder, "*.sqlite").Length;
+
+        vm.EffValue1Text = "00";                 // same number, different text
+        vm.SaveChangesCommand.Execute(null);
+
+        Assert.Equal($"No changes to save in passive {id}.", vm.Message);
+        Assert.False(vm.MessageIsError);
+        Assert.Equal(before, _services.Db.GetPassive(id));
+        Assert.Equal(backups, Directory.GetFiles(_services.BackupsFolder, "*.sqlite").Length);
+        Assert.False(vm.HasUnsavedRowChanges);
+    }
+
+    [Fact]
     public void A_new_row_form_never_asks()
     {
         var vm = NewModEditor();

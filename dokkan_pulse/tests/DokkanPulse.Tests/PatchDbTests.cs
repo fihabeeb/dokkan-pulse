@@ -128,6 +128,46 @@ public class PatchDbWorkflowTests(GameDbFixture game) : IDisposable
     };
 
     [Fact]
+    public void Saving_an_unchanged_row_writes_nothing()
+    {
+        var modId = Db.SuggestFreeModId(123456);
+        Db.CreateMod(modId, "", "Unchanged Test", "");
+        _env.Tick();
+        var input = Guard with { Conditions = ConditionExpression.ParseSource("2122|(1742&1743)") };
+        var row = Db.AddPassive(modId, input);
+        var backups = _env.Backups.BackupsOf(_env.PatchPath).Count;
+        _env.Tick();
+
+        Assert.True(Db.IsUnchanged(row.Id, input));
+        var again = Db.UpdatePassive(row.Id, input with { EfficacyValues = "  " });   // blank = "{}", same as stored
+
+        Assert.Equal(row.UpdatedAt, again.UpdatedAt);
+        Assert.Equal(row.UpdatedAt, Db.GetPassive(row.Id)!.UpdatedAt);
+        Assert.Equal(backups, _env.Backups.BackupsOf(_env.PatchPath).Count);
+
+        // a real change still saves (with a backup and a new updated_at)
+        Assert.False(Db.IsUnchanged(row.Id, input with { EffValue1 = 1 }));
+        var changed = Db.UpdatePassive(row.Id, input with { EffValue1 = 1 });
+        Assert.NotEqual(row.UpdatedAt, changed.UpdatedAt);
+        Assert.Equal(backups + 1, _env.Backups.BackupsOf(_env.PatchPath).Count);
+    }
+
+    [Fact]
+    public void Conditions_that_mean_the_same_count_as_unchanged()
+    {
+        var row = new PassiveRow
+        {
+            ExecTimingType = 1, EfficacyType = 78, TargetType = 1, Turn = 1, Probability = 100, EfficacyValues = "{}",
+            CausalityConditions = "{\"source\":\"2122|(1742&1743)\",\"compiled\":[\"|\",2122,[\"&\",1742,1743]]}",
+        };
+        var input = Guard with { Conditions = ConditionExpression.ParseSource("2122 | (1742 & 1743)") };
+        Assert.True(PatchDb.Matches(row, input));
+        Assert.False(PatchDb.Matches(row, input with { Conditions = ConditionExpression.ParseSource("2122|1742") }));
+        Assert.False(PatchDb.Matches(row with { CausalityConditions = "{broken" }, input));
+        Assert.False(PatchDb.Matches(row with { ExecGameType = 3 }, input));   // saving would reset it to 0
+    }
+
+    [Fact]
     public void Full_workflow_writes_rows_by_the_concept_rules()
     {
         var modId = Db.SuggestFreeModId(123456);
