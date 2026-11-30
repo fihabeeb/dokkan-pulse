@@ -71,6 +71,10 @@ For V1, i want to focus on just adding data into "passive_skills", "passive_skil
 - The app works out the next ID for the mod, so I never type passive IDs by hand.
 - New mod IDs must be **6 digits** (the standard). 7-digit IDs (e.g. `7793057`) are all old mods; the patcher accepts them, but the app doesn't create new ones.
 - The app checks that a new mod ID isn't already used in `passive_skills`, `passive_skill_set_relations` or `passive_skill_sets` before creating it.
+- The check covers **both databases**, because patching a row whose ID already exists in the game replaces the official one:
+  - my patches DB: `passive_skills`, `passive_skill_set_relations`, `passive_skill_sets`, `skill_causalities`
+  - the game DB: the same four tables
+  - A mod ID is refused if any of its future rows (the mod ID itself or any prefixed ID) already exists. About 2,600 of the possible 6-digit IDs would hit an official game row within their first 50 rows (e.g. `100000`, whose rows `2100000`, `3100000`… are official relation IDs), so the app suggests a free ID instead.
 - The app keeps **its own list of mods**, each with a mod ID and a name (e.g. "SSJ2 Gohan – 123456"), and shows passive rows grouped under their mod.
 - The **passive name** (e.g. "Strongest in the Universe") is set once on the mod and filled into the `name` of every `passive_skills` row automatically.
 - Older rows with longer IDs (e.g. `60040248790`, `90040248790`) use an old numbering scheme. The app ignores them and never edits them; they stay in the DB because the patcher still accepts them.
@@ -208,6 +212,14 @@ Data problems found in `mine 2.sqlite` (to fix by hand or in a later version; V1
 - [ ] Passive `32167995`: `source` and `compiled` don't match: `{"source": "1679955", "compiled": 167995}`. `1679955` doesn't exist anywhere; `167995` does, so `source` is probably a typo.
 - [ ] Condition `2547` in my DB **overwrites a built-in game condition**: the game's `2547` is "HP below 70%", mine is "HP below 100%". Patching it changes every official card that uses `2547`. No passive in my DB references it, so it may be safe to delete.
 - [ ] 4 passives have a blank `calc_option` instead of a number.
+- [ ] **4 relation rows in my DB overwrite official game relations**, which unlinks a passive from an official card when patched:
+  - `420000`: mine → set `420000`; game → set `42`, passive `42`
+  - `100120000`: mine → set `120000`; game → set `10012`
+  - `100420000`: mine → set `420000`; game → set `10042`
+  - `200120000`: mine → set `120000`; game → set `20012`
+  - Cause: mods `120000` and `420000` use IDs the game already has. Those mods need new IDs.
+- [ ] 35 `passive_skills` IDs in my DB also exist in the game (e.g. `4572`, `4600`, `1004572`, `3003525`), plus sets `3525`, `3526`, `4572`, `4600`. Check whether these are deliberate edits of official cards; if not, they overwrite official passives.
+- [ ] `target types.txt` has no type 11, but efficacy 125 (HP Damage) and 126 (Reflect Damage) say to use target type 11 for enemies.
 
 ## Open Questions
 - (none right now)
