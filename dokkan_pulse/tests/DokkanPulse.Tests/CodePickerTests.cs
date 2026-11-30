@@ -115,14 +115,36 @@ public class CodePickerTests
         });
     }
 
+    private static void WheelOn(UIElement target) =>
+        target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+
     [Fact]
-    public void Scrolling_closes_the_list()
+    public void Scrolling_outside_the_picker_closes_the_list()
     {
         OnUiThread((_, picker, other) =>
         {
             Open(picker);
-            other.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+            WheelOn(other);
             Assert.False(picker.IsListOpen);
+        });
+    }
+
+    [Fact]
+    public void Scrolling_inside_the_list_keeps_it_open()
+    {
+        OnUiThread((_, picker, _) =>
+        {
+            picker.Items.ItemsSource = picker.List!.Entries;
+            Open(picker);
+            picker.Items.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            picker.Items.UpdateLayout();
+            var item = (UIElement)picker.Items.ItemContainerGenerator.ContainerFromIndex(1);
+            Assert.NotNull(item);
+
+            WheelOn(item);                // routed on through the window, like a real wheel in the list
+            Assert.True(picker.IsListOpen);
+            WheelOn(picker.Box);
+            Assert.True(picker.IsListOpen);
         });
     }
 }

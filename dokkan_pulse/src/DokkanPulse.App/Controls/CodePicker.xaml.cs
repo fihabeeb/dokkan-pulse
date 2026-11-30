@@ -91,10 +91,13 @@ public partial class CodePicker : UserControl
         if (Pop.IsOpen && !IsInPicker(e.OriginalSource as DependencyObject)) Close();
     }
 
-    /// <summary>Scrolling the page would leave the list floating away from its box.</summary>
-    private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    /// <summary>
+    /// Scrolling the page would leave the list floating away from its box, so a wheel outside the
+    /// picker closes it. Wheeling inside the list (routed on through the window too) scrolls the list.
+    /// </summary>
+    internal void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (Pop.IsOpen) Close();
+        if (Pop.IsOpen && !IsInPicker(e.OriginalSource as DependencyObject)) Close();
     }
 
     public CodeList? List
