@@ -1,0 +1,71 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DokkanPulse.App.Services;
+
+namespace DokkanPulse.App.ViewModels;
+
+/// <summary>The window: top bar (which DBs are open), problem banner, and the current page.</summary>
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly IDialogService _dialogs;
+
+    public MainViewModel(AppServices services, IDialogService dialogs)
+    {
+        Services = services;
+        _dialogs = dialogs;
+        ShowModsList();
+    }
+
+    public AppServices Services { get; }
+
+    [ObservableProperty]
+    public partial object? CurrentPage { get; set; }
+
+    public string PatchDbPath => Services.PatchDbPath;
+    public string GameDbPath => Services.GameDbPath;
+    public string SandboxNote => Services.IsSandbox ? "SANDBOX – settings, mods.json and backups are kept in the sandbox folder" : "";
+    public IReadOnlyList<string> Problems => Services.Problems;
+    public bool HasProblems => Services.Problems.Count > 0;
+
+    public void ShowModsList() => CurrentPage = new ModsListViewModel(Services, _dialogs, OpenMod);
+
+    public void OpenMod(long modId)
+    {
+        if (Services.Db == null) return;
+        try
+        {
+            CurrentPage = new ModEditorViewModel(Services, _dialogs, modId, ShowModsList);
+        }
+        catch (Core.Data.PatchDbException ex)
+        {
+            _dialogs.Error(ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void ChoosePatchDb()
+    {
+        var path = _dialogs.PickFile("Open patches database", "SQLite database (*.sqlite;*.db)|*.sqlite;*.db|All files|*.*", PatchDbPath);
+        if (path == null) return;
+        Services.UsePatchDb(path);
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ChooseGameDb()
+    {
+        var path = _dialogs.PickFile("Choose the game database (opened read-only)", "SQLite database (*.db;*.sqlite)|*.db;*.sqlite|All files|*.*", GameDbPath);
+        if (path == null) return;
+        Services.UseGameDb(path);
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        OnPropertyChanged(nameof(PatchDbPath));
+        OnPropertyChanged(nameof(GameDbPath));
+        OnPropertyChanged(nameof(Problems));
+        OnPropertyChanged(nameof(HasProblems));
+        ShowModsList();
+    }
+}

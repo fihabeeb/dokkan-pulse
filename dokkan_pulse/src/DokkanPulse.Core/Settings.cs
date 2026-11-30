@@ -33,8 +33,8 @@ public sealed class AppSettings
     };
 }
 
-/// <summary>Loads and saves app_data\settings.json.</summary>
-public sealed class SettingsStore(AppPaths paths)
+/// <summary>Loads and saves app_data\settings.json (or another file, e.g. in a sandbox folder).</summary>
+public sealed class SettingsStore(AppPaths paths, string? settingsFile = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -45,7 +45,7 @@ public sealed class SettingsStore(AppPaths paths)
 
     public AppPaths Paths { get; } = paths;
 
-    public string FilePath => Paths.SettingsFile;
+    public string FilePath { get; } = settingsFile ?? paths.SettingsFile;
 
     /// <summary>
     /// Loads settings. If the file doesn't exist it is created with the default paths.
@@ -104,7 +104,7 @@ public sealed class SettingsStore(AppPaths paths)
         };
         ConvertPaths(onDisk, ToStored);
 
-        Directory.CreateDirectory(Paths.AppDataFolder);
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         // Write to a temp file first so a crash mid-write can't corrupt settings.json.
         var temp = FilePath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(onDisk, JsonOptions));

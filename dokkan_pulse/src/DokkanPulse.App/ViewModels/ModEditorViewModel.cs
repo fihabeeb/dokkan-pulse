@@ -1,0 +1,517 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DokkanPulse.App.Services;
+using DokkanPulse.Core;
+using DokkanPulse.Core.Codes;
+using DokkanPulse.Core.Conditions;
+using DokkanPulse.Core.Data;
+
+namespace DokkanPulse.App.ViewModels;
+
+/// <summary>A row in the mod's passive table, with codes turned into names.</summary>
+public sealed record PassiveRowItem(PassiveRow Row, string Timing, string Effect, string Target, string Calc, string Conditions)
+{
+    public long Id => Row.Id;
+}
+
+/// <summary>
+/// The main screen: mod details at the top, the passive form with dropdowns in the middle,
+/// the details panel beside it, and the mod's passive rows underneath.
+/// </summary>
+public sealed partial class ModEditorViewModel : ObservableObject
+{
+    // Field keys used by the view (Tag="…") to tell the details panel what's focused.
+    public const string FieldExecTiming = "exec_timing_type";
+    public const string FieldEfficacy = "efficacy_type";
+    public const string FieldTarget = "target_type";
+    public const string FieldCalc = "calc_option";
+    public const string FieldConditions = "causality_conditions";
+
+    private readonly AppServices _services;
+    private readonly IDialogService _dialogs;
+    private readonly Action _back;
+    private string _focused = FieldEfficacy;
+
+    public ModEditorViewModel(AppServices services, IDialogService dialogs, long modId, Action back)
+    {
+        _services = services;
+        _dialogs = dialogs;
+        _back = back;
+        ModId = modId;
+
+        var mod = Db.Mods.FirstOrDefault(m => m.ModId == modId)
+                  ?? throw new PatchDbException($"Mod {modId} isn't in the app's list.");
+        var set = Db.GetSet(modId) ?? throw new PatchDbException($"Mod {modId} has no passive_skill_sets row in this patches DB.");
+        DisplayName = mod.DisplayName;
+        PassiveName = set.Name ?? "";
+        Description = (set.ItemizedDescription ?? "").Replace("\r\n", "\n");
+        ModDetailsDirty = false;
+
+        LoadRows();
+        UpdateDetails();
+    }
+
+    private PatchDb Db => _services.Db ?? throw new PatchDbException("No patches DB is open.");
+    private CodeLibrary Codes => _services.Codes;
+
+    public long ModId { get; }
+    public string Title => $"Mod {ModId}";
+
+    public CodeList? ExecTimings => Codes.Has(CodeKind.ExecTiming) ? Codes.ExecTimings : null;
+    public CodeList? Efficacies => Codes.Has(CodeKind.Efficacy) ? Codes.Efficacies : null;
+    public CodeList? Targets => Codes.Has(CodeKind.Target) ? Codes.Targets : null;
+    public CodeList? CalcOptions => Codes.Has(CodeKind.CalcOption) ? Codes.CalcOptions : null;
+
+    // ------------------------------------------------------------------ mod details
+
+    [ObservableProperty] public partial string DisplayName { get; set; } = "";
+    [ObservableProperty] public partial string PassiveName { get; set; } = "";
+    [ObservableProperty] public partial string Description { get; set; } = "";
+    [ObservableProperty] public partial bool ModDetailsDirty { get; set; }
+
+    partial void OnDisplayNameChanged(string value) => ModDetailsDirty = true;
+    partial void OnPassiveNameChanged(string value) => ModDetailsDirty = true;
+    partial void OnDescriptionChanged(string value) => ModDetailsDirty = true;
+
+    [RelayCommand]
+    private void SaveModDetails()
+    {
+        if (Run(() => Db.UpdateMod(ModId, DisplayName, PassiveName, Description), "Mod details saved."))
+        {
+            ModDetailsDirty = false;
+            LoadRows();
+        }
+    }
+
+    [RelayCommand]
+    private void Back()
+    {
+        if (ModDetailsDirty && !_dialogs.Confirm("The mod's name/description changes aren't saved. Leave anyway?", "Unsaved changes"))
+            return;
+        _back();
+    }
+
+    // ------------------------------------------------------------------ passive form
+
+    [ObservableProperty] public partial long? ExecTimingId { get; set; }
+    [ObservableProperty] public partial long? EfficacyId { get; set; }
+    [ObservableProperty] public partial long? TargetId { get; set; }
+    [ObservableProperty] public partial long? CalcOptionId { get; set; } = 0;
+    [ObservableProperty] public partial string SubTargetText { get; set; } = "0";
+    [ObservableProperty] public partial string EffectIdText { get; set; } = "";
+    [ObservableProperty] public partial string TurnText { get; set; } = "1";
+    [ObservableProperty] public partial bool IsOnce { get; set; }
+    [ObservableProperty] public partial string ProbabilityText { get; set; } = "100";
+    [ObservableProperty] public partial string EffValue1Text { get; set; } = "0";
+    [ObservableProperty] public partial string EffValue2Text { get; set; } = "0";
+    [ObservableProperty] public partial string EffValue3Text { get; set; } = "0";
+    [ObservableProperty] public partial string EfficacyValuesText { get; set; } = "{}";
+    [ObservableProperty] public partial string ConditionsText { get; set; } = "";
+
+    /// <summary>The passive being edited, or null when the form makes a new row.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(FormTitle))]
+    [NotifyCanExecuteChangedFor(nameof(SaveChangesCommand), nameof(DeleteCommand))]
+    public partial long? EditingId { get; set; }
+
+    public bool IsEditing => EditingId != null;
+    public string FormTitle => EditingId is long id ? $"Editing passive {id}" : $"New passive (will be {NextPassiveId})";
+    public long NextPassiveId => IdAllocator.NextId(Rows.Select(r => r.Id), ModId);
+
+    partial void OnExecTimingIdChanged(long? value) => FieldChanged(FieldExecTiming);
+    partial void OnTargetIdChanged(long? value) => FieldChanged(FieldTarget);
+    partial void OnCalcOptionIdChanged(long? value) => FieldChanged(FieldCalc);
+    partial void OnConditionsTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(ConditionsPreview));
+        FieldChanged(FieldConditions);
+    }
+
+    partial void OnEfficacyIdChanged(long? value)
+    {
+        foreach (var name in new[]
+                 {
+                     nameof(EffValue1Label), nameof(EffValue2Label), nameof(EffValue3Label), nameof(EfficacyValuesLabel),
+                     nameof(EffValue1Options), nameof(EffValue2Options), nameof(EffValue3Options),
+                     nameof(EffValue1Used), nameof(EffValue2Used), nameof(EffValue3Used), nameof(EfficacyValuesUsed),
+                 })
+            OnPropertyChanged(name);
+        FieldChanged(FieldEfficacy);
+    }
+
+    private CodeEntry? Efficacy => EfficacyId is long id ? Efficacies?.Find(id) : null;
+    private ValueField? EffField(string column) => Efficacy?.Value(column);
+
+    private string ValueLabel(string column, string fallback) =>
+        Efficacy == null ? fallback : EffField(column)?.Label is { } l ? (l.Length == 0 ? "Option" : l) : fallback;
+
+    public string EffValue1Label => ValueLabel("eff_value1", "eff_value1");
+    public string EffValue2Label => ValueLabel("eff_value2", "eff_value2");
+    public string EffValue3Label => ValueLabel("eff_value3", "eff_value3");
+    public string EfficacyValuesLabel => ValueLabel("efficacy_values", "efficacy_values");
+
+    public bool EffValue1Used => EffField("eff_value1")?.IsUsed ?? true;
+    public bool EffValue2Used => EffField("eff_value2")?.IsUsed ?? true;
+    public bool EffValue3Used => EffField("eff_value3")?.IsUsed ?? true;
+    public bool EfficacyValuesUsed => EffField("efficacy_values")?.IsUsed ?? true;
+
+    public IReadOnlyList<CodeOption> EffValue1Options => EffField("eff_value1")?.Options ?? [];
+    public IReadOnlyList<CodeOption> EffValue2Options => EffField("eff_value2")?.Options ?? [];
+    public IReadOnlyList<CodeOption> EffValue3Options => EffField("eff_value3")?.Options ?? [];
+
+    /// <summary>Picking an option from a value's list fills its box.</summary>
+    [RelayCommand] private void PickEffValue1(CodeOption? o) { if (o != null) EffValue1Text = o.Value.ToString(CultureInfo.InvariantCulture); }
+    [RelayCommand] private void PickEffValue2(CodeOption? o) { if (o != null) EffValue2Text = o.Value.ToString(CultureInfo.InvariantCulture); }
+    [RelayCommand] private void PickEffValue3(CodeOption? o) { if (o != null) EffValue3Text = o.Value.ToString(CultureInfo.InvariantCulture); }
+
+    /// <summary>The conditions in plain words, or what's wrong with them.</summary>
+    public string ConditionsPreview
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(ConditionsText)) return "No conditions (NULL).";
+            try
+            {
+                var node = ConditionExpression.ParseSource(ConditionsText);
+                return ConditionExpression.ToColumnValue(node)!;
+            }
+            catch (ConditionFormatException ex)
+            {
+                return "⚠ " + ex.Message;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ rows
+
+    public ObservableCollection<PassiveRowItem> Rows { get; } = [];
+
+    [ObservableProperty]
+    public partial PassiveRowItem? SelectedRow { get; set; }
+
+    partial void OnSelectedRowChanged(PassiveRowItem? value)
+    {
+        if (value != null) LoadForm(value.Row);
+    }
+
+    private void LoadRows()
+    {
+        var selected = EditingId;
+        Rows.Clear();
+        foreach (var p in Db.GetPassives(ModId)) Rows.Add(ToItem(p));
+        OnPropertyChanged(nameof(NextPassiveId));
+        OnPropertyChanged(nameof(FormTitle));
+        if (selected != null) SelectedRow = Rows.FirstOrDefault(r => r.Id == selected);
+    }
+
+    private PassiveRowItem ToItem(PassiveRow p)
+    {
+        string Name(CodeList? list, long id) => list?.Find(id)?.Name ?? $"{id} (unknown)";
+        string conditions;
+        try
+        {
+            var node = ConditionExpression.FromColumnValue(p.CausalityConditions);
+            conditions = node == null ? "" : ConditionExpression.ToSource(node);
+        }
+        catch (ConditionFormatException)
+        {
+            conditions = "⚠ " + p.CausalityConditions;
+        }
+        return new PassiveRowItem(p, $"{p.ExecTimingType} – {Name(ExecTimings, p.ExecTimingType)}",
+            $"{p.EfficacyType} – {Name(Efficacies, p.EfficacyType)}", $"{p.TargetType} – {Name(Targets, p.TargetType)}",
+            $"{p.CalcOption} – {Name(CalcOptions, p.CalcOption)}", conditions);
+    }
+
+    private void LoadForm(PassiveRow p)
+    {
+        EditingId = p.Id;
+        ExecTimingId = p.ExecTimingType;
+        EfficacyId = p.EfficacyType;
+        TargetId = p.TargetType;
+        CalcOptionId = p.CalcOption;
+        SubTargetText = p.SubTargetTypeSetId.ToString(CultureInfo.InvariantCulture);
+        EffectIdText = p.PassiveSkillEffectId?.ToString(CultureInfo.InvariantCulture) ?? "";
+        TurnText = p.Turn.ToString(CultureInfo.InvariantCulture);
+        IsOnce = p.IsOnce;
+        ProbabilityText = p.Probability.ToString(CultureInfo.InvariantCulture);
+        EffValue1Text = p.EffValue1.ToString(CultureInfo.InvariantCulture);
+        EffValue2Text = p.EffValue2.ToString(CultureInfo.InvariantCulture);
+        EffValue3Text = p.EffValue3.ToString(CultureInfo.InvariantCulture);
+        EfficacyValuesText = p.EfficacyValues ?? "{}";
+        try
+        {
+            var node = ConditionExpression.FromColumnValue(p.CausalityConditions);
+            ConditionsText = node == null ? "" : ConditionExpression.ToSource(node);
+        }
+        catch (ConditionFormatException)
+        {
+            ConditionsText = p.CausalityConditions ?? "";
+        }
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    [ObservableProperty] public partial string Message { get; set; } = "";
+    [ObservableProperty] public partial bool MessageIsError { get; set; }
+
+    /// <summary>Builds the row from the form, or explains what's missing.</summary>
+    public PassiveInput? BuildInput(out string error)
+    {
+        var problems = new List<string>();
+
+        long Required(long? v, string name)
+        {
+            if (v == null) problems.Add($"Choose {name}.");
+            return v ?? 0;
+        }
+
+        long Number(string text, string name)
+        {
+            if (long.TryParse(text.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n)) return n;
+            problems.Add($"{name} must be a whole number.");
+            return 0;
+        }
+
+        var input = new PassiveInput
+        {
+            ExecTimingType = Required(ExecTimingId, "exec_timing_type"),
+            EfficacyType = Required(EfficacyId, "efficacy_type"),
+            TargetType = Required(TargetId, "target_type"),
+            CalcOption = Required(CalcOptionId, "calc_option"),
+            SubTargetTypeSetId = Number(SubTargetText, "sub_target_type_set_id"),
+            PassiveSkillEffectId = string.IsNullOrWhiteSpace(EffectIdText) ? null : Number(EffectIdText, "passive_skill_effect_id"),
+            Turn = Number(TurnText, "turn"),
+            IsOnce = IsOnce,
+            Probability = Number(ProbabilityText, "probability"),
+            EffValue1 = Number(EffValue1Text, "eff_value1"),
+            EffValue2 = Number(EffValue2Text, "eff_value2"),
+            EffValue3 = Number(EffValue3Text, "eff_value3"),
+            EfficacyValues = string.IsNullOrWhiteSpace(EfficacyValuesText) ? "{}" : EfficacyValuesText.Trim(),
+        };
+
+        if (input.Probability is < 0 or > 100) problems.Add("probability must be 0–100.");
+        try { using var _ = JsonDocument.Parse(input.EfficacyValues); }
+        catch (JsonException) { problems.Add("efficacy_values isn't valid JSON."); }
+
+        ConditionNode? conditions = null;
+        if (!string.IsNullOrWhiteSpace(ConditionsText))
+        {
+            try { conditions = ConditionExpression.ParseSource(ConditionsText); }
+            catch (ConditionFormatException ex) { problems.Add("Conditions: " + ex.Message); }
+        }
+
+        error = string.Join("\n", problems);
+        return problems.Count == 0 ? input with { Conditions = conditions } : null;
+    }
+
+    [RelayCommand]
+    private void AddNew()
+    {
+        var input = BuildInput(out var error);
+        if (input == null) { Show(error, isError: true); return; }
+
+        PassiveRow? added = null;
+        if (Run(() => added = Db.AddPassive(ModId, input), ""))
+        {
+            EditingId = null;
+            LoadRows();
+            // The form keeps its values, so similar rows can be added quickly.
+            Show($"Added passive {added!.Id}.", isError: false);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsEditing))]
+    private void SaveChanges()
+    {
+        if (EditingId is not long id) return;
+        var input = BuildInput(out var error);
+        if (input == null) { Show(error, isError: true); return; }
+
+        if (Run(() => Db.UpdatePassive(id, input), $"Saved passive {id}."))
+            LoadRows();
+    }
+
+    [RelayCommand(CanExecute = nameof(IsEditing))]
+    private void Delete()
+    {
+        if (EditingId is not long id) return;
+        if (!_dialogs.Confirm($"Delete passive {id} and its passive_skill_set_relations row?\n(A backup is made first.)", "Delete passive"))
+            return;
+        if (Run(() => Db.DeletePassive(id), $"Deleted passive {id}."))
+        {
+            EditingId = null;
+            SelectedRow = null;
+            LoadRows();
+        }
+    }
+
+    /// <summary>Back to a blank "new passive" form.</summary>
+    [RelayCommand]
+    private void Clear()
+    {
+        SelectedRow = null;
+        EditingId = null;
+        ExecTimingId = null;
+        EfficacyId = null;
+        TargetId = null;
+        CalcOptionId = 0;
+        SubTargetText = "0";
+        EffectIdText = "";
+        TurnText = "1";
+        IsOnce = false;
+        ProbabilityText = "100";
+        EffValue1Text = EffValue2Text = EffValue3Text = "0";
+        EfficacyValuesText = "{}";
+        ConditionsText = "";
+        Message = "";
+    }
+
+    /// <summary>Stop editing the selected row; the form's values stay so they can be added as a new row.</summary>
+    [RelayCommand]
+    private void NewFromThis()
+    {
+        SelectedRow = null;
+        EditingId = null;
+        Show("Form copied – change what you need and click Add.", isError: false);
+    }
+
+    private bool Run(Action action, string success)
+    {
+        try
+        {
+            action();
+            if (success.Length > 0) Show(success, isError: false);
+            return true;
+        }
+        catch (PatchDbException ex)
+        {
+            Show(ex.Message, isError: true);
+            return false;
+        }
+    }
+
+    private void Show(string message, bool isError)
+    {
+        Message = message;
+        MessageIsError = isError;
+    }
+
+    // ------------------------------------------------------------------ details panel
+
+    [ObservableProperty] public partial string DetailsTitle { get; set; } = "";
+    [ObservableProperty] public partial IReadOnlyList<DetailSection> DetailsSections { get; set; } = [];
+
+    /// <summary>Called by the view when a field gets keyboard focus.</summary>
+    public void FocusField(string field)
+    {
+        _focused = field;
+        UpdateDetails();
+    }
+
+    private void FieldChanged(string field)
+    {
+        if (_focused == field || (field == FieldEfficacy && _focused.StartsWith("eff", StringComparison.Ordinal)))
+            UpdateDetails();
+    }
+
+    private void UpdateDetails()
+    {
+        var (title, sections) = _focused switch
+        {
+            FieldExecTiming => CodeDetails("exec_timing_type", ExecTimings, ExecTimingId),
+            FieldTarget => CodeDetails("target_type", Targets, TargetId),
+            FieldCalc => CodeDetails("calc_option", CalcOptions, CalcOptionId),
+            FieldConditions => ConditionDetails(),
+            FieldEfficacy or "eff_value1" or "eff_value2" or "eff_value3" or "efficacy_values" => EfficacyDetails(_focused),
+            _ => FieldHelp(_focused),
+        };
+        DetailsTitle = title;
+        DetailsSections = sections;
+    }
+
+    private static (string, IReadOnlyList<DetailSection>) CodeDetails(string field, CodeList? list, long? id)
+    {
+        if (list == null) return (field, [new DetailSection("", "This code list couldn't be loaded.")]);
+        if (id == null) return (field, [new DetailSection("", "Pick a code. Type to search, e.g. a number or a word.")]);
+        var e = list.Find(id.Value);
+        if (e == null) return ($"{id} – unknown", [new DetailSection("", $"{id} isn't in the codes file.")]);
+
+        var sections = new List<DetailSection>();
+        if (e.IsObsolete) sections.Add(new DetailSection("⚠ Obsolete", "Marked unused/obsolete in the codes file."));
+        if (e.Description.Length > 0) sections.Add(new DetailSection("Description", e.Description));
+        if (e.Notes.Length > 0) sections.Add(new DetailSection("Notes", e.Notes));
+        if (sections.Count == 0) sections.Add(new DetailSection("", "No notes for this code."));
+        return (e.Display, sections);
+    }
+
+    private (string, IReadOnlyList<DetailSection>) EfficacyDetails(string focused)
+    {
+        if (Efficacies == null) return ("efficacy_type", [new DetailSection("", "The efficacy list couldn't be loaded.")]);
+        var e = Efficacy;
+        if (e == null) return ("efficacy_type", [new DetailSection("", "Pick an efficacy type: the value fields relabel themselves for it.")]);
+
+        var sections = new List<DetailSection>();
+        if (e.IsObsolete) sections.Add(new DetailSection("⚠ Obsolete", "Marked unused/obsolete in the codes file."));
+        if (e.Description.Length > 0) sections.Add(new DetailSection("Description", e.Description));
+        if (e.Notes.Length > 0) sections.Add(new DetailSection("Notes", e.Notes));
+        foreach (var v in e.Values)
+        {
+            var text = v.IsUsed ? v.Text : "not used";
+            if (v.Options.Count > 0)
+                text = (v.Label.Length > 0 ? v.Label + "\n" : "") + string.Join("\n", v.Options.Select(o => "  " + o.Display));
+            sections.Add(new DetailSection(v.Column, text, v.Column == focused));
+        }
+        if (_services.Codes.BattleParamsFor(e.Id) is { } bp)
+            sections.Add(new DetailSection("battle_params",
+                string.Join("\n", bp.Groups.Select(g =>
+                    (g.EffValue is int ev ? $"eff_value{ev}:\n" : "") + string.Join("\n", g.Params.Select(p => $"  {p.Index} = {p.Description}"))))));
+        return (e.Display, sections);
+    }
+
+    private (string, IReadOnlyList<DetailSection>) ConditionDetails()
+    {
+        var sections = new List<DetailSection>
+        {
+            new("How to write conditions",
+                "Condition IDs joined with & (AND) or | (OR), brackets for groups, e.g. 2122|(1742&1743).\n" +
+                "The full condition builder (new conditions, picking built-ins) comes in milestone 6."),
+        };
+        if (string.IsNullOrWhiteSpace(ConditionsText)) return ("Conditions", sections);
+
+        try
+        {
+            var node = ConditionExpression.ParseSource(ConditionsText);
+            var lines = node.Ids().Distinct().Select(id =>
+            {
+                var c = Db.FindCondition(id);
+                if (c == null) return $"⚠ {id} – doesn't exist in the patches DB or the game DB";
+                var where = IdAllocator.BelongsTo(id, ModId) ? "this mod"
+                    : _services.Game?.HasCausality(id) == true ? "built-in" : "patches DB";
+                return $"{GameReference.DescribeCausality(c, Codes)}   [{where}]";
+            });
+            sections.Add(new DetailSection("Conditions used", string.Join("\n", lines)));
+            sections.Add(new DetailSection("Will be saved as", ConditionsPreview));
+        }
+        catch (ConditionFormatException ex)
+        {
+            sections.Add(new DetailSection("⚠ Problem", ex.Message, true));
+        }
+        return ("Conditions", sections);
+    }
+
+    private static (string, IReadOnlyList<DetailSection>) FieldHelp(string field) => field switch
+    {
+        "sub_target_type_set_id" => (field, [new DetailSection("", "Narrows target_type (e.g. \"Super Saiyan\" allies). Links to sub_target_type_sets. Typed manually in V1; 0 = none.")]),
+        "passive_skill_effect_id" => (field, [new DetailSection("", "For intros; links to passive_skill_effects. Leave blank for NULL.")]),
+        "turn" => (field, [new DetailSection("", "How many turns the passive lasts.")]),
+        "is_once" => (field, [new DetailSection("", "Ticked = this passive entry activates only once.")]),
+        "probability" => (field, [new DetailSection("", "Chance of activating, 0–100.")]),
+        _ => (field, []),
+    };
+}
+
+/// <summary>One block of the details panel.</summary>
+public sealed record DetailSection(string Heading, string Text, bool Highlight = false);

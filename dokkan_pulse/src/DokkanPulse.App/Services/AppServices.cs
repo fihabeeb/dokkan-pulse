@@ -1,0 +1,108 @@
+using System.IO;
+using DokkanPulse.Core;
+using DokkanPulse.Core.Codes;
+using DokkanPulse.Core.Data;
+
+namespace DokkanPulse.App.Services;
+
+/// <summary>
+/// Command-line options.
+///   --patch-db "path"   open this patches DB instead of the one in settings (not remembered)
+///   --game-db "path"    same for the game DB
+///   --sandbox "folder"  keep settings.json, mods.json and backups in this folder instead of
+///                       Dokkan Pulse\app_data and \backups (for trying the app on a copy)
+/// </summary>
+public sealed record StartupOptions(string? PatchDb = null, string? GameDb = null, string? Sandbox = null)
+{
+    public static StartupOptions Parse(IReadOnlyList<string> args)
+    {
+        string? Value(string name)
+        {
+            for (var i = 0; i < args.Count - 1; i++)
+                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase)) return args[i + 1];
+            return null;
+        }
+        return new StartupOptions(Value("--patch-db"), Value("--game-db"), Value("--sandbox"));
+    }
+}
+
+/// <summary>Everything the screens need: settings, code lists, the game DB and the patches DB.</summary>
+public sealed class AppServices
+{
+    private StartupOptions _options;
+    private readonly List<string> _problems = [];
+
+    public AppServices(StartupOptions options, AppPaths? paths = null, GameReference? preloadedGame = null)
+    {
+        _options = options;
+        Paths = paths ?? AppPaths.Discover();
+        Store = new SettingsStore(Paths, options.Sandbox == null ? null : Path.Combine(options.Sandbox, "settings.json"));
+        Settings = Store.LoadOrCreate();
+        Game = preloadedGame;
+        Reload(reloadGame: preloadedGame == null);
+    }
+
+    public AppPaths Paths { get; }
+    public SettingsStore Store { get; }
+    public AppSettings Settings { get; }
+
+    public CodeLibrary Codes { get; private set; } = null!;
+    public GameReference? Game { get; private set; }
+    public PatchDb? Db { get; private set; }
+
+    /// <summary>Things that stop parts of the app working (missing files etc.), for the banner.</summary>
+    public IReadOnlyList<string> Problems => _problems;
+
+    public bool IsSandbox => _options.Sandbox != null;
+    public string PatchDbPath => _options.PatchDb ?? Settings.PatchDbPath;
+    public string GameDbPath => _options.GameDb ?? Settings.GameDbPath;
+    public string ModsFile => IsSandbox ? Path.Combine(_options.Sandbox!, "mods.json") : Paths.ModsFile;
+    public string BackupsFolder => IsSandbox ? Path.Combine(_options.Sandbox!, "backups") : Settings.BackupsFolder;
+
+    /// <summary>Opens another patches DB and remembers it (unless it was given on the command line).</summary>
+    public void UsePatchDb(string path)
+    {
+        if (_options.PatchDb != null) _options = _options with { PatchDb = path };
+        else { Settings.PatchDbPath = path; Store.Save(Settings); }
+        Reload(reloadGame: false);
+    }
+
+    public void UseGameDb(string path)
+    {
+        if (_options.GameDb != null) _options = _options with { GameDb = path };
+        else { Settings.GameDbPath = path; Store.Save(Settings); }
+        Reload(reloadGame: true);
+    }
+
+    public void Reload(bool reloadGame = true)
+    {
+        _problems.Clear();
+
+        Codes = CodeLibrary.Load(Settings.CodesFolder);
+        _problems.AddRange(Codes.Problems.Select(p => $"Codes: {p}"));
+
+        if (reloadGame || Game == null)
+        {
+            Game = null;
+            try { Game = new GameReference(GameDbPath, Codes); }
+            catch (Exception ex) when (ex is PatchDbException or IOException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                _problems.Add($"Game DB: {ex.Message} It's needed to check new mod IDs and built-in conditions.");
+            }
+        }
+
+        Db = null;
+        if (Game != null)
+        {
+            try
+            {
+                Db = new PatchDb(PatchDbPath, Game, new ModStore(ModsFile),
+                    new BackupService(BackupsFolder, Settings.BackupCount, SystemClock.Instance), SystemClock.Instance);
+            }
+            catch (Exception ex) when (ex is PatchDbException or IOException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                _problems.Add($"Patches DB: {ex.Message}");
+            }
+        }
+    }
+}
