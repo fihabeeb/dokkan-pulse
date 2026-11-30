@@ -29,6 +29,19 @@ public static class TestFiles
     /// <summary>The real "Dokkan Pulse" folder (found by walking up from the test bin folder).</summary>
     public static AppPaths RealPaths { get; } = AppPaths.Discover();
 
+    /// <summary>The real codes folder. Only for reading; tests that edit codes use <see cref="CopyOfCodesFolder"/>.</summary>
+    public static string RealCodesFolder => RealPaths.DefaultCodesFolder;
+
+    /// <summary>Copies the real codes\*.txt files into <paramref name="folder"/>\codes and returns that path.</summary>
+    public static string CopyOfCodesFolder(TempFolder folder)
+    {
+        var copy = folder.Combine("codes");
+        Directory.CreateDirectory(copy);
+        foreach (var file in Directory.GetFiles(RealCodesFolder, "*.txt"))
+            File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+        return copy;
+    }
+
     /// <summary>
     /// Copies the real patches DB into <paramref name="folder"/> and returns the copy's path.
     /// Tests must use this and never <see cref="AppPaths.DefaultPatchDb"/> directly.
