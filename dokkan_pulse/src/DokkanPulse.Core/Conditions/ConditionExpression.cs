@@ -171,7 +171,7 @@ public static class ConditionExpression
         switch (node)
         {
             case ConditionRef r:
-                sb.Append(r.Id.ToString(CultureInfo.InvariantCulture));
+                sb.Append(r.Id < 0 ? NewToken(r.Id) : r.Id.ToString(CultureInfo.InvariantCulture));
                 break;
             case ConditionGroup g:
                 if (!topLevel) sb.Append('(');
@@ -189,16 +189,39 @@ public static class ConditionExpression
     /// Parses source text. Spaces are ignored. & and | can't be mixed at the same level without
     /// brackets ("1|2&amp;3" is rejected; write "1|(2&amp;3)"), so the meaning is never a guess.
     /// </summary>
-    public static ConditionNode ParseSource(string source)
+    public static ConditionNode ParseSource(string source) => ParseSource(source, allowNew: false);
+
+    /// <summary>
+    /// Like <see cref="ParseSource(string)"/>; with <paramref name="allowNew"/> the text may also name
+    /// conditions that will be created on save as new1, new2 … (read as -1, -2 …).
+    /// </summary>
+    public static ConditionNode ParseSource(string source, bool allowNew)
     {
-        var p = new SourceParser(source);
+        var p = new SourceParser(source, allowNew);
         var node = p.ParseExpression();
         p.SkipSpaces();
         if (!p.AtEnd) throw p.Error($"Unexpected '{p.Current}'");
         return node;
     }
 
-    private sealed class SourceParser(string text)
+    /// <summary>Placeholder text for a condition created on save: -1 → "new1".</summary>
+    public static string NewToken(long placeholder) => "new" + (-placeholder).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// What a person may type or paste for a passive's conditions: a source expression
+    /// ("2122|(1742&amp;1743)", new1 … allowed), a compiled list (["|", 2122, …]) or the whole
+    /// column value ({"source": …, "compiled": …}). Blank = no conditions (null).
+    /// </summary>
+    public static ConditionNode? ParseEditable(string? text)
+    {
+        var t = (text ?? "").Trim();
+        if (t.Length == 0) return null;
+        if (t[0] == '{') return FromColumnValue(t);
+        if (t[0] == '[') return ParseCompiled(t);
+        return ParseSource(t, allowNew: true);
+    }
+
+    private sealed class SourceParser(string text, bool allowNew = false)
     {
         private int _pos;
 
@@ -252,6 +275,20 @@ public static class ConditionExpression
                 if (AtEnd || Current != ')') throw Error("Missing ')'");
                 _pos++;
                 return inner;
+            }
+
+            if (allowNew && string.Compare(text, _pos, "new", 0, 3, StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                var at = _pos;
+                _pos += 3;
+                var digits = _pos;
+                while (!AtEnd && char.IsAsciiDigit(Current)) _pos++;
+                if (digits == _pos || !int.TryParse(text.AsSpan(digits, _pos - digits), NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n <= 0)
+                {
+                    _pos = at;
+                    throw Error("Expected new1, new2 … for a new condition");
+                }
+                return new ConditionRef(-n);
             }
 
             var start = _pos;

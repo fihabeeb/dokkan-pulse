@@ -14,6 +14,16 @@ public sealed class FakeDialogs : IDialogService
     public bool Confirm(string message, string title) { Confirms.Add(message); return ConfirmAnswer; }
     public void Error(string message) => Errors.Add(message);
     public string? PickFile(string title, string filter, string? startPath) => null;
+
+    /// <summary>What the "user" does in the condition builder; returns true for "Use these conditions".</summary>
+    public Func<ConditionBuilderViewModel, bool>? OnConditionBuilder { get; set; }
+    public List<ConditionBuilderViewModel> Builders { get; } = [];
+
+    public bool ShowConditionBuilder(ConditionBuilderViewModel builder)
+    {
+        Builders.Add(builder);
+        return OnConditionBuilder?.Invoke(builder) ?? false;
+    }
 }
 
 /// <summary>

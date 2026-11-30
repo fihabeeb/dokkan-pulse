@@ -1,4 +1,6 @@
 using System.Windows;
+using DokkanPulse.App.ViewModels;
+using DokkanPulse.App.Views;
 using Microsoft.Win32;
 
 namespace DokkanPulse.App.Services;
@@ -9,6 +11,9 @@ public interface IDialogService
     bool Confirm(string message, string title);
     void Error(string message);
     string? PickFile(string title, string filter, string? startPath);
+
+    /// <summary>Shows the condition builder; true when its conditions should be used.</summary>
+    bool ShowConditionBuilder(ConditionBuilderViewModel builder);
 }
 
 public sealed class WpfDialogService : IDialogService
@@ -29,5 +34,14 @@ public sealed class WpfDialogService : IDialogService
             if (dir != null && System.IO.Directory.Exists(dir)) dialog.InitialDirectory = dir;
         }
         return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public bool ShowConditionBuilder(ConditionBuilderViewModel builder)
+    {
+        var window = new ConditionBuilderWindow { DataContext = builder, Owner = Application.Current?.MainWindow };
+        void Close(bool use) => window.DialogResult = use;
+        builder.CloseRequested += Close;
+        try { return window.ShowDialog() == true; }
+        finally { builder.CloseRequested -= Close; }
     }
 }

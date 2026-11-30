@@ -175,9 +175,14 @@
                         <TextBlock Grid.Row="6" Text="causality_conditions" Style="{StaticResource FieldLabel}"
                                    VerticalAlignment="Top" Margin="0,7,8,0" />
                         <StackPanel Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="4" Margin="0,3,0,0" Tag="causality_conditions">
-                            <TextBox Height="26" FontFamily="Consolas"
-                                     Text="{Binding ConditionsText, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTip="Condition IDs joined with &amp; (AND) / | (OR), brackets for groups, e.g. 2122|(1742&amp;1743). Blank = none." />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Builder…" Margin="6,0,0,0" Padding="10,0"
+                                        Command="{Binding OpenConditionBuilderCommand}"
+                                        ToolTip="Add new, this mod's or built-in conditions and combine them with AND / OR" />
+                                <TextBox Height="26" FontFamily="Consolas"
+                                         Text="{Binding ConditionsText, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Condition IDs joined with &amp; (AND) / | (OR), brackets for groups, e.g. 2122|(1742&amp;1743). new1, new2 … are new conditions from the builder. Blank = none." />
+                            </DockPanel>
                             <TextBlock Text="{Binding ConditionsPreview}" Foreground="#555" FontFamily="Consolas" FontSize="12"
                                        Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
                         </StackPanel>

@@ -33,6 +33,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
     private readonly AppServices _services;
     private readonly IDialogService _dialogs;
     private readonly Action _back;
+    private readonly ConditionDescriber _describer;
     private string _focused = FieldEfficacy;
 
     public ModEditorViewModel(AppServices services, IDialogService dialogs, long modId, Action back)
@@ -41,6 +42,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         _dialogs = dialogs;
         _back = back;
         ModId = modId;
+        _describer = new ConditionDescriber(services, modId);
 
         var mod = Db.Mods.FirstOrDefault(m => m.ModId == modId)
                   ?? throw new PatchDbException($"Mod {modId} isn't in the app's list.");
@@ -168,7 +170,53 @@ public sealed partial class ModEditorViewModel : ObservableObject
     [RelayCommand] private void PickEffValue2(CodeOption? o) { if (o != null) EffValue2Text = o.Value.ToString(CultureInfo.InvariantCulture); }
     [RelayCommand] private void PickEffValue3(CodeOption? o) { if (o != null) EffValue3Text = o.Value.ToString(CultureInfo.InvariantCulture); }
 
-    /// <summary>The conditions in plain words, or what's wrong with them.</summary>
+    // ------------------------------------------------------------------ conditions
+
+    /// <summary>
+    /// New conditions used in <see cref="ConditionsText"/> as new1, new2 … They're created
+    /// (as skill_causalities rows with the mod's next condition IDs) when the passive is saved.
+    /// </summary>
+    private List<CausalityInput> _newConditions = [];
+
+    public IReadOnlyList<CausalityInput> NewConditions => _newConditions;
+
+    private void SetNewConditions(IEnumerable<CausalityInput> conditions)
+    {
+        _newConditions = [.. conditions];
+        OnPropertyChanged(nameof(NewConditions));
+        OnPropertyChanged(nameof(ConditionsPreview));
+        FieldChanged(FieldConditions);
+    }
+
+    /// <summary>Opens the condition builder on the form's conditions; using its result fills the form.</summary>
+    [RelayCommand]
+    private void OpenConditionBuilder()
+    {
+        var builder = new ConditionBuilderViewModel(_services, ModId, ConditionsText, _newConditions);
+        if (!_dialogs.ShowConditionBuilder(builder) || builder.Result is not { } result) return;
+        _newConditions = [.. result.NewConditions];      // before the text, so the preview sees both
+        ConditionsText = result.Text;
+        SetNewConditions(result.NewConditions);
+    }
+
+    /// <summary>
+    /// The form's conditions, with the new ones still used numbered in order (new1 first),
+    /// or a ConditionFormatException explaining what's wrong.
+    /// </summary>
+    private (ConditionNode? Node, List<CausalityInput> New) ReadConditions()
+    {
+        var node = ConditionExpression.ParseEditable(ConditionsText);
+        var used = node?.Ids().Where(id => id < 0).Distinct().OrderByDescending(id => id).ToList() ?? [];
+        foreach (var id in used)
+            if ((int)-id > _newConditions.Count)
+                throw new ConditionFormatException(ConditionProblem.BadSource,
+                    $"{ConditionExpression.NewToken(id)} isn't defined. Add new conditions with the Builder.");
+
+        var renumber = used.Select((old, i) => (old, now: -(long)(i + 1))).ToDictionary(p => p.old, p => p.now);
+        return (node?.MapIds(id => id < 0 ? renumber[id] : id), used.Select(id => _newConditions[(int)-id - 1]).ToList());
+    }
+
+    /// <summary>What will be saved, with new conditions shown as the IDs they'll get, or what's wrong.</summary>
     public string ConditionsPreview
     {
         get
@@ -176,8 +224,9 @@ public sealed partial class ModEditorViewModel : ObservableObject
             if (string.IsNullOrWhiteSpace(ConditionsText)) return "No conditions (NULL).";
             try
             {
-                var node = ConditionExpression.ParseSource(ConditionsText);
-                return ConditionExpression.ToColumnValue(node)!;
+                var (node, _) = ReadConditions();
+                var predicted = _describer.PredictIds(node);
+                return ConditionExpression.ToColumnValue(node!.MapIds(id => id < 0 ? predicted[id] : id))!;
             }
             catch (ConditionFormatException ex)
             {
@@ -243,12 +292,12 @@ public sealed partial class ModEditorViewModel : ObservableObject
 
     private sealed record FormSnapshot(
         long? ExecTiming, long? Efficacy, long? Target, long? Calc, string SubTarget, string EffectId, string Turn,
-        bool IsOnce, string Probability, string V1, string V2, string V3, string Values, string Conditions);
+        bool IsOnce, string Probability, string V1, string V2, string V3, string Values, string Conditions, string NewConditions);
 
     private FormSnapshot CurrentForm() => new(
         ExecTimingId, EfficacyId, TargetId, CalcOptionId, SubTargetText.Trim(), EffectIdText.Trim(), TurnText.Trim(),
         IsOnce, ProbabilityText.Trim(), EffValue1Text.Trim(), EffValue2Text.Trim(), EffValue3Text.Trim(),
-        EfficacyValuesText.Trim(), ConditionsText.Trim());
+        EfficacyValuesText.Trim(), ConditionsText.Trim(), string.Join(";", _newConditions));
 
     /// <summary>True when a row is being edited and the form differs from what's saved.</summary>
     public bool HasUnsavedRowChanges => EditingId != null && _savedForm != null && _savedForm != CurrentForm();
@@ -292,6 +341,14 @@ public sealed partial class ModEditorViewModel : ObservableObject
         EffValue2Text = p.EffValue2.ToString(CultureInfo.InvariantCulture);
         EffValue3Text = p.EffValue3.ToString(CultureInfo.InvariantCulture);
         EfficacyValuesText = p.EfficacyValues ?? "{}";
+        LoadConditions(p);
+        _savedForm = CurrentForm();
+    }
+
+    /// <summary>The row's saved conditions into the form (real IDs; no new ones pending).</summary>
+    private void LoadConditions(PassiveRow p)
+    {
+        _newConditions = [];
         try
         {
             var node = ConditionExpression.FromColumnValue(p.CausalityConditions);
@@ -299,9 +356,9 @@ public sealed partial class ModEditorViewModel : ObservableObject
         }
         catch (ConditionFormatException)
         {
-            ConditionsText = p.CausalityConditions ?? "";
+            ConditionsText = p.CausalityConditions ?? "";      // broken JSON: shown as-is to fix by hand
         }
-        _savedForm = CurrentForm();
+        SetNewConditions([]);
     }
 
     // ------------------------------------------------------------------ actions
@@ -310,8 +367,12 @@ public sealed partial class ModEditorViewModel : ObservableObject
     [ObservableProperty] public partial bool MessageIsError { get; set; }
 
     /// <summary>Builds the row from the form, or explains what's missing.</summary>
-    public PassiveInput? BuildInput(out string error)
+    public PassiveInput? BuildInput(out string error) => BuildInput(out error, out _);
+
+    /// <summary>Builds the row and the new conditions it creates (new1 = -1 …), or explains what's missing.</summary>
+    public PassiveInput? BuildInput(out string error, out IReadOnlyList<CausalityInput> newConditions)
     {
+        newConditions = [];
         var problems = new List<string>();
 
         long Required(long? v, string name)
@@ -349,11 +410,12 @@ public sealed partial class ModEditorViewModel : ObservableObject
         catch (JsonException) { problems.Add("efficacy_values isn't valid JSON."); }
 
         ConditionNode? conditions = null;
-        if (!string.IsNullOrWhiteSpace(ConditionsText))
+        try
         {
-            try { conditions = ConditionExpression.ParseSource(ConditionsText); }
-            catch (ConditionFormatException ex) { problems.Add("Conditions: " + ex.Message); }
+            (conditions, var created) = ReadConditions();
+            newConditions = created;
         }
+        catch (ConditionFormatException ex) { problems.Add("Conditions: " + ex.Message); }
 
         error = string.Join("\n", problems);
         return problems.Count == 0 ? input with { Conditions = conditions } : null;
@@ -362,13 +424,15 @@ public sealed partial class ModEditorViewModel : ObservableObject
     [RelayCommand]
     private void AddNew()
     {
-        var input = BuildInput(out var error);
+        var input = BuildInput(out var error, out var newConditions);
         if (input == null) { Show(error, isError: true); return; }
 
         PassiveRow? added = null;
-        if (Run(() => added = Db.AddPassive(ModId, input), ""))
+        if (Run(() => added = Db.AddPassive(ModId, input, newConditions), ""))
         {
             EditingId = null;
+            // New conditions now exist: show their real IDs, so adding a similar row reuses them.
+            LoadConditions(added!);
             LoadRows();
             // The form keeps its values, so similar rows can be added quickly.
             Show($"Added passive {added!.Id}.", isError: false);
@@ -379,17 +443,19 @@ public sealed partial class ModEditorViewModel : ObservableObject
     private void SaveChanges()
     {
         if (EditingId is not long id) return;
-        var input = BuildInput(out var error);
+        var input = BuildInput(out var error, out var newConditions);
         if (input == null) { Show(error, isError: true); return; }
 
-        if (Db.IsUnchanged(id, input))
+        if (newConditions.Count == 0 && Db.IsUnchanged(id, input))
         {
             _savedForm = CurrentForm();     // e.g. "05" typed over "5": same row, nothing to discard
             Show($"No changes to save in passive {id}.", isError: false);
             return;
         }
-        if (Run(() => Db.UpdatePassive(id, input), $"Saved passive {id}."))
+        PassiveRow? saved = null;
+        if (Run(() => saved = Db.UpdatePassive(id, input, newConditions), $"Saved passive {id}."))
         {
+            LoadConditions(saved!);
             _savedForm = CurrentForm();
             LoadRows();
         }
@@ -428,6 +494,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         EffValue1Text = EffValue2Text = EffValue3Text = "0";
         EfficacyValuesText = "{}";
         ConditionsText = "";
+        SetNewConditions([]);
         Message = "";
     }
 
@@ -538,22 +605,17 @@ public sealed partial class ModEditorViewModel : ObservableObject
         var sections = new List<DetailSection>
         {
             new("How to write conditions",
-                "Condition IDs joined with & (AND) or | (OR), brackets for groups, e.g. 2122|(1742&1743).\n" +
-                "The full condition builder (new conditions, picking built-ins) comes in milestone 6."),
+                "Click Builder… to add conditions: new ones, this mod's, or built-in ones from the game.\n" +
+                "Or type here: condition IDs joined with & (AND) or | (OR), brackets for groups, e.g. 2122|(1742&1743). " +
+                "new1, new2 … are new conditions made in the builder. Pasting the JSON column value works too."),
         };
         if (string.IsNullOrWhiteSpace(ConditionsText)) return ("Conditions", sections);
 
         try
         {
-            var node = ConditionExpression.ParseSource(ConditionsText);
-            var lines = node.Ids().Distinct().Select(id =>
-            {
-                var c = Db.FindCondition(id);
-                if (c == null) return $"⚠ {id} – doesn't exist in the patches DB or the game DB";
-                var where = IdAllocator.BelongsTo(id, ModId) ? "this mod"
-                    : _services.Game?.HasCausality(id) == true ? "built-in" : "patches DB";
-                return $"{GameReference.DescribeCausality(c, Codes)}   [{where}]";
-            });
+            var (node, created) = ReadConditions();
+            var predicted = _describer.PredictIds(node);
+            var lines = node!.Ids().Distinct().Select(id => _describer.Describe(id, created, predicted).Display);
             sections.Add(new DetailSection("Conditions used", string.Join("\n", lines)));
             sections.Add(new DetailSection("Will be saved as", ConditionsPreview));
         }

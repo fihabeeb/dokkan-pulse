@@ -233,6 +233,19 @@ public sealed class PatchDb
                          .OrderBy(c => { IdAllocator.TryGetIndex(c.Id, modId, out var i); return i; })
                          .ToList();
 
+    /// <summary>
+    /// The IDs the next <paramref name="count"/> new conditions of the mod would get
+    /// (the same rule the save uses: after the mod's highest existing condition).
+    /// </summary>
+    public IReadOnlyList<long> NextConditionIds(long modId, int count)
+    {
+        var next = IdAllocator.NextIndex(ReadIds("skill_causalities"), modId);
+        return Enumerable.Range(0, count).Select(i => IdAllocator.IdFor(modId, next + i)).ToList();
+    }
+
+    /// <summary>True when the ID is a condition in the patches DB.</summary>
+    public bool HasOwnCondition(long id) => ReadCausalities().Any(c => c.Id == id);
+
     /// <summary>A condition from the patches DB, else from the game DB, else null.</summary>
     public SkillCausality? FindCondition(long id) =>
         ReadCausalities().FirstOrDefault(c => c.Id == id) ?? _game.GetCausality(id);
