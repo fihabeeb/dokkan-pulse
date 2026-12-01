@@ -1,7 +1,8 @@
 <UserControl x:Class="DokkanPulse.App.Views.ModEditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="clr-namespace:DokkanPulse.App.Controls">
+             xmlns:c="clr-namespace:DokkanPulse.App.Controls"
+             PreviewKeyDown="Shortcuts_PreviewKeyDown">
 
 
     <Grid>
@@ -58,15 +59,18 @@
                         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                             <!-- Add: main button when making a new row -->
                             <Button Content="Add as new row" Command="{Binding AddNewCommand}" Style="{StaticResource PrimaryButton}"
+                                    ToolTip="Add the form as a new passive row (Ctrl+S or Ctrl+Enter)"
                                     Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVisibility}}" />
                             <!-- Save changes: main button when editing (Add stays available, as a normal button) -->
                             <Button Content="Save changes" Command="{Binding SaveChangesCommand}" Style="{StaticResource PrimaryButton}"
+                                    ToolTip="Save the changes to the row being edited (Ctrl+S)"
                                     Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Add as new row" Command="{Binding AddNewCommand}"
+                                    ToolTip="Add the form as another new row; the edited row stays as it was (Ctrl+Enter)"
                                     Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Copy to new" Command="{Binding NewFromThisCommand}"
                                     Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}" />
-                            <Button Content="Clear" Command="{Binding ClearCommand}" />
+                            <Button Content="Clear" Command="{Binding ClearCommand}" ToolTip="Blank form for a new passive (Ctrl+N)" />
                         </StackPanel>
                         <Button DockPanel.Dock="Right" Content="Delete row" Command="{Binding DeleteCommand}" Style="{StaticResource DangerButton}"
                                 Margin="{StaticResource Left16}" />
@@ -178,7 +182,7 @@
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right" Content="Builder…" Margin="{StaticResource Left8}"
                                                 Command="{Binding OpenConditionBuilderCommand}"
-                                                ToolTip="Add new, this mod's or built-in conditions and combine them with AND / OR" />
+                                                ToolTip="Add new, this mod's or built-in conditions and combine them with AND / OR (Ctrl+B)" />
                                         <TextBox Height="{StaticResource FieldHeight}" FontFamily="{StaticResource MonoFont}"
                                                  Text="{Binding ConditionsText, UpdateSourceTrigger=PropertyChanged}"
                                                  ToolTip="Condition IDs joined with &amp; (AND) / | (OR), brackets for groups, e.g. 2122|(1742&amp;1743). new1, new2 … are new conditions from the builder. Blank = none." />

@@ -4,7 +4,7 @@
         xmlns:c="clr-namespace:DokkanPulse.App.Controls"
         xmlns:vm="clr-namespace:DokkanPulse.App.ViewModels"
         Title="{Binding Title}" Width="1280" Height="800" MinWidth="980" MinHeight="600"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="/Assets/DokkanPulse.ico" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}">
     <Window.Resources>
         <Style x:Key="OptionPicker" TargetType="ComboBox" BasedOn="{StaticResource OptionPicker}">
             <Setter Property="Width" Value="150" />
@@ -70,7 +70,8 @@
     <DockPanel Margin="{StaticResource Pad12}">
         <!-- ============ Bottom: message + OK / Cancel ============ -->
         <DockPanel DockPanel.Dock="Bottom" Margin="{StaticResource Above12}">
-            <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
+            <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True"
+                    ToolTip="Close without changing the conditions (Esc)" />
             <Button DockPanel.Dock="Right" Content="Use these conditions" Command="{Binding OkCommand}"
                     Style="{StaticResource PrimaryButton}" />
             <c:StatusToast Message="{Binding Message}" IsError="{Binding MessageIsError}" />

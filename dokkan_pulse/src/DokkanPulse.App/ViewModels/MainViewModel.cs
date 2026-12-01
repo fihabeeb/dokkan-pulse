@@ -36,6 +36,25 @@ public sealed partial class MainViewModel : ObservableObject
         if (e.PropertyName == nameof(ModEditorViewModel.WindowName)) OnPropertyChanged(nameof(WindowTitle));
     }
 
+    // ------------------------------------------------------------------ settings: theme
+
+    /// <summary>"system" (follow Windows), "light" or "dark".</summary>
+    public string Theme => Services.Theme;
+    public bool IsThemeSystem => Theme == DokkanPulse.Core.Themes.System;
+    public bool IsThemeLight => Theme == DokkanPulse.Core.Themes.Light;
+    public bool IsThemeDark => Theme == DokkanPulse.Core.Themes.Dark;
+
+    /// <summary>Saves the choice in settings.json; the app recolours straight away.</summary>
+    [RelayCommand]
+    private void SetTheme(string theme)
+    {
+        Services.SetTheme(theme);
+        OnPropertyChanged(nameof(Theme));
+        OnPropertyChanged(nameof(IsThemeSystem));
+        OnPropertyChanged(nameof(IsThemeLight));
+        OnPropertyChanged(nameof(IsThemeDark));
+    }
+
     public string PatchDbPath => Services.PatchDbPath;
     public string GameDbPath => Services.GameDbPath;
     public string PatchDbFileName => System.IO.Path.GetFileName(PatchDbPath);

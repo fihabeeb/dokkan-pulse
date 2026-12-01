@@ -11,7 +11,6 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        Themes.AppTheme.FollowWindows(this);
 
         AppServices services;
         try
@@ -25,7 +24,12 @@ public partial class App : Application
             return;
         }
 
+        Themes.AppTheme.Start(this, services.Theme);
+        services.ThemeChanged += theme => Themes.AppTheme.Set(this, theme);
+
         var window = new MainWindow { DataContext = new MainViewModel(services, new WpfDialogService()) };
+        WindowPlacements.Restore(window, services.Settings.Window);
+        window.Closing += (_, _) => services.SaveWindowPlacement(WindowPlacements.Capture(window));
         MainWindow = window;
         window.Show();
     }

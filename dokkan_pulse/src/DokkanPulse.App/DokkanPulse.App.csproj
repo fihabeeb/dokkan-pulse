@@ -12,12 +12,18 @@
     <InternalsVisibleTo Include="DokkanPulse.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Assets\DokkanPulse.ico" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- App icon (original design: an orange pulse line) for the .exe, windows and taskbar -->
+    <ApplicationIcon>Assets\DokkanPulse.ico</ApplicationIcon>
     <!-- WPF0001: ThemeMode (Fluent theme) is marked experimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>

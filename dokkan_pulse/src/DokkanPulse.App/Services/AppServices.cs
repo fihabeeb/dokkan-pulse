@@ -74,6 +74,37 @@ public sealed class AppServices
         Reload(reloadGame: true);
     }
 
+    /// <summary>"system", "light" or "dark", from settings.json.</summary>
+    public string Theme => DokkanPulse.Core.Themes.Normalize(Settings.Theme);
+
+    /// <summary>Raised after the theme changes, so the app can recolour straight away.</summary>
+    public event Action<string>? ThemeChanged;
+
+    /// <summary>Remembers the theme in settings.json and tells the app to apply it.</summary>
+    public void SetTheme(string theme)
+    {
+        theme = DokkanPulse.Core.Themes.Normalize(theme);
+        if (theme == Theme) return;
+        Settings.Theme = theme;
+        TrySaveSettings();
+        ThemeChanged?.Invoke(theme);
+    }
+
+    /// <summary>Remembers the main window's size and position for the next run.</summary>
+    public void SaveWindowPlacement(WindowPlacement placement)
+    {
+        if (!placement.HasSize) return;
+        Settings.Window = placement;
+        TrySaveSettings();
+    }
+
+    /// <summary>Theme and window size are nice-to-haves: a settings file that can't be written mustn't stop the app.</summary>
+    private void TrySaveSettings()
+    {
+        try { Store.Save(Settings); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     public void Reload(bool reloadGame = true)
     {
         _problems.Clear();

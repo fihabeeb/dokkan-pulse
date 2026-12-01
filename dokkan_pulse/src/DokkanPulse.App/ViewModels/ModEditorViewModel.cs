@@ -474,6 +474,13 @@ public sealed partial class ModEditorViewModel : ObservableObject
         }
     }
 
+    /// <summary>Ctrl+S: save changes when editing a row, add the row when making a new one.</summary>
+    public void SaveOrAdd()
+    {
+        if (IsEditing) SaveChanges();
+        else AddNew();
+    }
+
     [RelayCommand(CanExecute = nameof(IsEditing))]
     private void Delete()
     {

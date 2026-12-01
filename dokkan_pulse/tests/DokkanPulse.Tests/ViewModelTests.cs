@@ -212,6 +212,23 @@ public sealed class ViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Ctrl_S_adds_a_new_row_or_saves_the_edited_one()
+    {
+        var vm = NewModEditor();
+        FillGuard(vm);
+        vm.SaveOrAdd();                                   // new form → add
+        Assert.Single(vm.Rows);
+        Assert.Null(vm.EditingId);
+
+        vm.SelectedRow = vm.Rows[0];
+        vm.EffValue1Text = "40";
+        vm.SaveOrAdd();                                   // editing → save, no extra row
+        Assert.Single(vm.Rows);
+        Assert.Equal(40, vm.Rows[0].Row.EffValue1);
+        Assert.Equal($"Saved passive {vm.Rows[0].Id}.", vm.Message);
+    }
+
+    [Fact]
     public void Add_edit_and_delete_rows_entirely_in_the_editor()
     {
         var vm = NewModEditor();

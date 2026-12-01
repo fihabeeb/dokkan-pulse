@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using DokkanPulse.App.ViewModels;
@@ -15,6 +16,52 @@ public partial class ModEditorView : UserControl
     }
 
     private ModEditorViewModel? Vm => DataContext as ModEditorViewModel;
+
+    // ------------------------------------------------------------------ keyboard shortcuts
+
+    /// <summary>
+    /// Ctrl+S save (or add, for a new row), Ctrl+N new passive, Ctrl+Enter add as new row,
+    /// Ctrl+B condition builder. Not while a dropdown list is open: Enter / Esc keep their meaning there.
+    /// </summary>
+    private void Shortcuts_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Vm is not { } vm || Keyboard.Modifiers != ModifierKeys.Control) return;
+        if (e.Key is not (Key.S or Key.N or Key.Enter or Key.B)) return;
+        if (IsInOpenDropdown(e.OriginalSource as DependencyObject)) return;
+
+        // Values typed into a box are normally saved when it loses focus: save them now.
+        if (Keyboard.FocusedElement is TextBox box)
+            BindingOperations.GetBindingExpression(box, TextBox.TextProperty)?.UpdateSource();
+
+        switch (e.Key)
+        {
+            case Key.S: vm.SaveOrAdd(); break;
+            case Key.N: Run(vm.ClearCommand); break;
+            case Key.Enter: Run(vm.AddNewCommand); break;
+            case Key.B: Run(vm.OpenConditionBuilderCommand); break;
+        }
+        e.Handled = true;
+    }
+
+    private static void Run(ICommand command)
+    {
+        if (command.CanExecute(null)) command.Execute(null);
+    }
+
+    /// <summary>True inside a code picker or combo box whose list is open.</summary>
+    private static bool IsInOpenDropdown(DependencyObject? element)
+    {
+        for (var e = element; e != null; e = UpParent(e))
+        {
+            if (e is Controls.CodePicker { IsListOpen: true }) return true;
+            if (e is ComboBox { IsDropDownOpen: true }) return true;
+            if (e is ComboBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) is ComboBox { IsDropDownOpen: true }) return true;
+        }
+        return false;
+    }
+
+    private static DependencyObject? UpParent(DependencyObject e) =>
+        (e is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(e) : null) ?? LogicalTreeHelper.GetParent(e);
 
     /// <summary>Tells the details panel which field has focus: the nearest element with a string Tag.</summary>
     private void Form_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)

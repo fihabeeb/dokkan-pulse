@@ -4,16 +4,23 @@ using Microsoft.Win32;
 namespace DokkanPulse.App.Themes;
 
 /// <summary>
-/// Keeps the app's own colours (Themes/Colors.xaml) in step with the Windows
-/// light / dark setting. Fluent itself follows Windows through ThemeMode="System"
-/// in App.xaml; this copies the matching palette into the app's resources.
+/// Applies the theme chosen in Settings: Fluent's ThemeMode plus the matching palette from
+/// Themes/Colors.xaml copied into the app's resources. "Follow Windows" keeps both in step with
+/// the Windows light / dark setting.
 /// </summary>
 internal static class AppTheme
 {
     private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
-    public static void FollowWindows(Application app)
+    private static string _theme = DokkanPulse.Core.Themes.System;
+
+    /// <summary>
+    /// Applies the theme ("system", "light" or "dark") now and, for "system", keeps following
+    /// Windows when its light / dark setting changes.
+    /// </summary>
+    public static void Start(Application app, string theme)
     {
+        _theme = theme;
         Apply(app);
 
         UserPreferenceChangedEventHandler onChange = (_, e) =>
@@ -23,6 +30,13 @@ internal static class AppTheme
         };
         SystemEvents.UserPreferenceChanged += onChange;
         app.Exit += (_, _) => SystemEvents.UserPreferenceChanged -= onChange;
+    }
+
+    /// <summary>Switches theme straight away (no restart): Fluent's colours and the app's palette.</summary>
+    public static void Set(Application app, string theme)
+    {
+        _theme = theme;
+        Apply(app);
     }
 
     public static bool WindowsUsesDarkMode()
@@ -40,8 +54,21 @@ internal static class AppTheme
 
     private static void Apply(Application app)
     {
-        var name = WindowsUsesDarkMode() ? "DarkPalette" : "LightPalette";
-        if (app.TryFindResource(name) is not ResourceDictionary palette) return;
+        var dark = _theme switch
+        {
+            DokkanPulse.Core.Themes.Dark => true,
+            DokkanPulse.Core.Themes.Light => false,
+            _ => WindowsUsesDarkMode(),
+        };
+        var mode = _theme switch
+        {
+            DokkanPulse.Core.Themes.Dark => ThemeMode.Dark,
+            DokkanPulse.Core.Themes.Light => ThemeMode.Light,
+            _ => ThemeMode.System,
+        };
+        if (app.ThemeMode != mode) app.ThemeMode = mode;
+
+        if (app.TryFindResource(dark ? "DarkPalette" : "LightPalette") is not ResourceDictionary palette) return;
         foreach (var key in palette.Keys)
             app.Resources[key] = palette[key];
     }

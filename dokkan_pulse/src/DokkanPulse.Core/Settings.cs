@@ -23,6 +23,12 @@ public sealed class AppSettings
     /// <summary>How many backups to keep (newest first).</summary>
     public int BackupCount { get; set; } = DefaultBackupCount;
 
+    /// <summary>Colours: "system" (follow Windows, the default), "light" or "dark".</summary>
+    public string Theme { get; set; } = Themes.System;
+
+    /// <summary>Main window size and position from the last run; null = never saved.</summary>
+    public WindowPlacement? Window { get; set; }
+
     public static AppSettings CreateDefault(AppPaths paths) => new()
     {
         PatchDbPath = paths.DefaultPatchDb,
@@ -101,6 +107,8 @@ public sealed class SettingsStore(AppPaths paths, string? settingsFile = null)
             CodesFolder = settings.CodesFolder,
             BackupsFolder = settings.BackupsFolder,
             BackupCount = settings.BackupCount,
+            Theme = settings.Theme,
+            Window = settings.Window,
         };
         ConvertPaths(onDisk, ToStored);
 
@@ -146,6 +154,67 @@ public sealed class SettingsStore(AppPaths paths, string? settingsFile = null)
         if (string.IsNullOrWhiteSpace(s.CodesFolder)) { s.CodesFolder = d.CodesFolder; changed = true; }
         if (string.IsNullOrWhiteSpace(s.BackupsFolder)) { s.BackupsFolder = d.BackupsFolder; changed = true; }
         if (s.BackupCount < 1) { s.BackupCount = d.BackupCount; changed = true; }
+        var theme = Themes.Normalize(s.Theme);
+        if (theme != s.Theme) { s.Theme = theme; changed = true; }
         return changed;
     }
+}
+
+/// <summary>The theme choices stored in settings.json.</summary>
+public static class Themes
+{
+    public const string System = "system";
+    public const string Light = "light";
+    public const string Dark = "dark";
+
+    /// <summary>One of the three choices; anything else (blank, typo) means follow Windows.</summary>
+    public static string Normalize(string? theme) => theme?.Trim().ToLowerInvariant() switch
+    {
+        Light => Light,
+        Dark => Dark,
+        _ => System,
+    };
+}
+
+/// <summary>A screen's usable area (without the taskbar), in the same units as the window placement.</summary>
+public readonly record struct ScreenArea(double Left, double Top, double Width, double Height)
+{
+    public double Right => Left + Width;
+    public double Bottom => Top + Height;
+}
+
+/// <summary>The main window's normal (not maximised) bounds, and whether it was maximised.</summary>
+public sealed class WindowPlacement
+{
+    /// <summary>How much of the window's title bar must be on a screen for the saved position to be used.</summary>
+    public const double MinVisibleWidth = 120, TitleBarHeight = 32;
+
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public bool Maximized { get; set; }
+
+    /// <summary>
+    /// True when the saved bounds are usable: sensible numbers, and enough of the title bar is on
+    /// one of <paramref name="screens"/> to grab it. False e.g. when that monitor was unplugged;
+    /// the window is then centred on the main screen instead.
+    /// </summary>
+    public bool IsOnScreen(IEnumerable<ScreenArea> screens)
+    {
+        if (!HasSize) return false;
+        if (!double.IsFinite(Left) || !double.IsFinite(Top)) return false;
+        var titleBottom = Top + TitleBarHeight;
+        foreach (var screen in screens)
+        {
+            var visible = Math.Min(Left + Width, screen.Right) - Math.Max(Left, screen.Left);
+            var titleOnScreen = Top >= screen.Top - 1 && titleBottom <= screen.Bottom + 1;
+            if (visible >= Math.Min(MinVisibleWidth, Width) && titleOnScreen) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Width and height are real, positive numbers.</summary>
+    [JsonIgnore]
+    public bool HasSize => double.IsFinite(Width) && double.IsFinite(Height) && Width > 0 && Height > 0;
 }
