@@ -16,8 +16,14 @@ public enum LookupKind
 }
 
 /// <summary>One picker entry: "594 – Goku (Ultra Instinct)", with optional extra text (e.g. a description).</summary>
-public sealed record LookupItem(long Id, string Name, string Detail = "")
+public sealed record LookupItem(long Id, string Name, string Detail = "") : IPickItem
 {
+    public string Display => Label;
+    public string Summary => string.Join(' ', Detail.Split(LineBreaks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    private static readonly char[] LineBreaks = ['\r', '\n'];
+    public bool IsObsolete => false;
+    public bool IsSynthetic => false;
+
     public string Label => Name.Length == 0
         ? Id.ToString(CultureInfo.InvariantCulture)
         : $"{Id.ToString(CultureInfo.InvariantCulture)} – {Name}";
@@ -26,8 +32,15 @@ public sealed record LookupItem(long Id, string Name, string Detail = "")
 }
 
 /// <summary>A searchable list of <see cref="LookupItem"/>s, sorted by ID.</summary>
-public sealed class LookupList
+public sealed class LookupList : IPickList
 {
+    IPickItem? IPickList.FindItem(long id) => Find(id);
+    IReadOnlyList<IPickItem> IPickList.SearchItems(string? query) => Search(query, limit: 1000);
+    string IPickList.MissingText => "(not in the game DB)";
+
+    /// <summary>Game DB lists don't change while the app runs.</summary>
+    event EventHandler? IPickList.Changed { add { } remove { } }
+
     private readonly Dictionary<long, LookupItem> _byId;
 
     public LookupList(LookupKind kind, string table, IEnumerable<LookupItem> items)

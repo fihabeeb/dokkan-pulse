@@ -4,8 +4,12 @@ namespace DokkanPulse.Core.Codes;
 /// One code list (e.g. efficacy types), backed by its codes\*.txt file.
 /// Edits are written straight back to that file.
 /// </summary>
-public sealed class CodeList
+public sealed class CodeList : IPickList
 {
+    IPickItem? IPickList.FindItem(long id) => Find(id);
+    IReadOnlyList<IPickItem> IPickList.SearchItems(string? query) => Search(query);
+    string IPickList.MissingText => "(not in the codes file)";
+
     /// <summary>passive_skills columns described by an efficacy type's value fields.</summary>
     public static readonly string[] EfficacyColumns = ["eff_value1", "eff_value2", "eff_value3", "efficacy_values"];
 

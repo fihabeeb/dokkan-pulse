@@ -86,7 +86,7 @@ public class CodePickerTests
     {
         OnUiThread((_, picker, other) =>
         {
-            picker.Items.ItemsSource = picker.List!.Entries;
+            picker.Items.ItemsSource = ((CodeList)picker.List!).Entries;
             Open(picker);
             picker.Items.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             picker.Items.UpdateLayout();
@@ -134,7 +134,7 @@ public class CodePickerTests
     {
         OnUiThread((_, picker, _) =>
         {
-            picker.Items.ItemsSource = picker.List!.Entries;
+            picker.Items.ItemsSource = ((CodeList)picker.List!).Entries;
             Open(picker);
             picker.Items.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             picker.Items.UpdateLayout();

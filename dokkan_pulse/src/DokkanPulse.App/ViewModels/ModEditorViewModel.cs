@@ -57,7 +57,17 @@ public sealed partial class ModEditorViewModel : ObservableObject
 
         LoadRows();
         UpdateDetails();
+        Card = new CardEditorViewModel(services, dialogs, modId);
     }
+
+    /// <summary>The Card tab (both cards of the mod).</summary>
+    public CardEditorViewModel Card { get; }
+
+    public const int CardTab = 0;
+    public const int PassiveTab = 1;
+
+    /// <summary>The tab showing: Card or Passive. Opens on Passive, as in V1.</summary>
+    [ObservableProperty] public partial int SelectedTab { get; set; } = PassiveTab;
 
     private PatchDb Db => _services.Db ?? throw new PatchDbException("No patches DB is open.");
     private CodeLibrary Codes => _services.Codes;
@@ -109,6 +119,8 @@ public sealed partial class ModEditorViewModel : ObservableObject
         if (ModDetailsDirty && !_dialogs.Confirm("The mod's name/description changes aren't saved. Leave anyway?", "Unsaved changes"))
             return;
         if (!ConfirmDiscardRowChanges()) return;
+        if (Card.HasUnsavedChanges && !_dialogs.Confirm("The cards have unsaved changes (Card tab). Leave anyway?", "Unsaved changes"))
+            return;
         _back();
     }
 

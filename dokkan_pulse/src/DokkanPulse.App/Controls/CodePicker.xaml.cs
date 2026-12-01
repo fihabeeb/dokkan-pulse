@@ -1,14 +1,14 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using DokkanPulse.Core.Codes;
+using DokkanPulse.Core;
 
 namespace DokkanPulse.App.Controls;
 
 /// <summary>
-/// Searchable dropdown for a code list: shows "78 – Guard Against All Attacks".
+/// Searchable dropdown for a code list or a game DB lookup: shows "78 – Guard Against All Attacks".
 /// Click or tab in to see the whole list; type a number or words to filter
 /// ("guard" finds 78); ↑/↓ to move, Enter/Tab to pick, Esc to cancel.
 /// Typing a number that isn't in the list and pressing Enter uses it anyway
@@ -17,7 +17,7 @@ namespace DokkanPulse.App.Controls;
 public partial class CodePicker : UserControl
 {
     public static readonly DependencyProperty ListProperty = DependencyProperty.Register(
-        nameof(List), typeof(CodeList), typeof(CodePicker), new PropertyMetadata(null, (d, e) => ((CodePicker)d).ListChanged(e.OldValue as CodeList, e.NewValue as CodeList)));
+        nameof(List), typeof(IPickList), typeof(CodePicker), new PropertyMetadata(null, (d, e) => ((CodePicker)d).ListChanged(e.OldValue as IPickList, e.NewValue as IPickList)));
 
     public static readonly DependencyProperty SelectedIdProperty = DependencyProperty.Register(
         nameof(SelectedId), typeof(long?), typeof(CodePicker),
@@ -43,15 +43,15 @@ public partial class CodePicker : UserControl
     }
 
     // The code list being watched for edits (Codes screen), only while the picker is on screen.
-    private CodeList? _watched;
+    private IPickList? _watched;
 
-    private void ListChanged(CodeList? oldList, CodeList? newList)
+    private void ListChanged(IPickList? oldList, IPickList? newList)
     {
         if (IsLoaded) Watch(newList);
         ShowSelected();
     }
 
-    private void Watch(CodeList? list)
+    private void Watch(IPickList? list)
     {
         if (_watched == list) return;
         if (_watched != null) _watched.Changed -= List_Changed;
@@ -124,9 +124,9 @@ public partial class CodePicker : UserControl
         if (Pop.IsOpen && !IsInPicker(e.OriginalSource as DependencyObject)) Close();
     }
 
-    public CodeList? List
+    public IPickList? List
     {
-        get => (CodeList?)GetValue(ListProperty);
+        get => (IPickList?)GetValue(ListProperty);
         set => SetValue(ListProperty, value);
     }
 
@@ -137,7 +137,7 @@ public partial class CodePicker : UserControl
     }
 
     private string DisplayFor(long? id) =>
-        id is not long v ? "" : List?.Find(v)?.Display ?? $"{v} – (not in the codes file)";
+        id is not long v ? "" : List?.FindItem(v)?.Display ?? $"{v} – {List?.MissingText ?? "(not in the list)"}";
 
     private void ShowSelected()
     {
@@ -149,7 +149,7 @@ public partial class CodePicker : UserControl
 
     private void Open(string query)
     {
-        var items = List?.Search(query) ?? [];
+        var items = List?.SearchItems(query) ?? [];
         Items.ItemsSource = items;
         var current = query.Length == 0 && SelectedId is long id ? items.FirstOrDefault(e => e.Id == id) : null;
         Items.SelectedItem = current ?? items.FirstOrDefault();
@@ -168,7 +168,7 @@ public partial class CodePicker : UserControl
         {
             SelectedId = typedNumber;                         // exact number, even if not in the file
         }
-        else if (Items.SelectedItem is CodeEntry pick)
+        else if (Items.SelectedItem is IPickItem pick)
         {
             SelectedId = pick.Id;
         }
@@ -248,7 +248,7 @@ public partial class CodePicker : UserControl
     private void Items_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (ItemsControl.ContainerFromElement(Items, (DependencyObject)e.OriginalSource) is ListBoxItem item &&
-            item.DataContext is CodeEntry entry)
+            item.DataContext is IPickItem entry)
         {
             SelectedId = entry.Id;
             Pop.IsOpen = false;

@@ -11,7 +11,7 @@ namespace DokkanPulse.Core.Data;
 /// (passive + relation + conditions together, or nothing).
 /// Only mods in the app's own list (mods.json) can be changed; older rows are never touched.
 /// </summary>
-public sealed class PatchDb
+public sealed partial class PatchDb
 {
     public const string Label = "patches DB";
 

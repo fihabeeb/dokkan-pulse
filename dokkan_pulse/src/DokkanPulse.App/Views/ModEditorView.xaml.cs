@@ -33,6 +33,17 @@ public partial class ModEditorView : UserControl
         if (Keyboard.FocusedElement is TextBox box)
             BindingOperations.GetBindingExpression(box, TextBox.TextProperty)?.UpdateSource();
 
+        // Card tab: Ctrl+S saves the cards; the passive shortcuts don't apply there.
+        if (vm.SelectedTab == ModEditorViewModel.CardTab)
+        {
+            if (e.Key == Key.S)
+            {
+                Run(vm.Card.SaveCommand);
+                e.Handled = true;
+            }
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.S: vm.SaveOrAdd(); break;

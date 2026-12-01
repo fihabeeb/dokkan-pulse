@@ -40,7 +40,7 @@ public sealed record ValueField(string Column, string Text)
 }
 
 /// <summary>One code from a codes\*.txt file, e.g. efficacy 78 – Guard Against All Attacks.</summary>
-public sealed partial record CodeEntry
+public sealed partial record CodeEntry : IPickItem
 {
     public required CodeKind Kind { get; init; }
     public required long Id { get; init; }
