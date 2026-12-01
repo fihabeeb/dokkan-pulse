@@ -13,6 +13,8 @@ public enum LookupKind
     SpecialView,
     SpecialBonus,
     PotentialBoard,
+    /// <summary>sub_target_type_sets, described from their sub_target_types rows (category names where type 1).</summary>
+    SubTargetSet,
 }
 
 /// <summary>One picker entry: "594 – Goku (Ultra Instinct)", with optional extra text (e.g. a description).</summary>
@@ -107,6 +109,17 @@ public sealed class LookupList : IPickList
                 "SELECT id, script_name, CASE WHEN cut_in_card_id IS NULL THEN '' ELSE 'cut-in card ' || cut_in_card_id END FROM special_views"),
             [LookupKind.SpecialBonus] = ("special_bonuses", "SELECT id, name, description FROM special_bonuses"),
             [LookupKind.PotentialBoard] = ("potential_boards", "SELECT id, comment, '' FROM potential_boards"),
+            // A set's rows: target_value_type 1 = a category (shown by name), others "type X = value Y".
+            [LookupKind.SubTargetSet] = ("sub_target_types", """
+                SELECT t.sub_target_type_set_id,
+                       group_concat(CASE WHEN t.target_value_type = 1 AND c.name IS NOT NULL THEN '"' || c.name || '" category'
+                                         WHEN t.target_value_type = 1 THEN 'category ' || t.target_value
+                                         ELSE 'type ' || t.target_value_type || ' = ' || t.target_value END, ', '),
+                       ''
+                FROM (SELECT * FROM sub_target_types ORDER BY sub_target_type_set_id, id) t
+                LEFT JOIN card_categories c ON c.id = t.target_value
+                GROUP BY t.sub_target_type_set_id
+                """),
         };
 }
 

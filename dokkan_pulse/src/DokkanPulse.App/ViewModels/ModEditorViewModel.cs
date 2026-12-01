@@ -59,6 +59,12 @@ public sealed partial class ModEditorViewModel : ObservableObject
         UpdateDetails();
         Card = new CardEditorViewModel(services, dialogs, modId);
         Categories = new CategoriesEditorViewModel(services, modId, () => SelectedTab = CardTab);
+        Leader = new LeaderSkillEditorViewModel(services, dialogs, modId);
+        // Leader skill created or removed: the Card tab's "not made yet" note follows.
+        Leader.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LeaderSkillEditorViewModel.HasSet)) Card.RefreshLeaderSkillNote();
+        };
         // Cards created or removed on the Card tab: the Categories tab follows.
         Card.PropertyChanged += (_, e) =>
         {
@@ -72,9 +78,13 @@ public sealed partial class ModEditorViewModel : ObservableObject
     /// <summary>The Categories tab (both cards' ordered category list).</summary>
     public CategoriesEditorViewModel Categories { get; }
 
+    /// <summary>The Leader Skill tab (leader_skill_sets + leader_skills).</summary>
+    public LeaderSkillEditorViewModel Leader { get; }
+
     public const int CardTab = 0;
     public const int CategoriesTab = 1;
-    public const int PassiveTab = 2;
+    public const int LeaderTab = 2;
+    public const int PassiveTab = 3;
 
     /// <summary>The tab showing: Card or Passive. Opens on Passive, as in V1.</summary>
     [ObservableProperty] public partial int SelectedTab { get; set; } = PassiveTab;
@@ -132,6 +142,8 @@ public sealed partial class ModEditorViewModel : ObservableObject
         if (Card.HasUnsavedChanges && !_dialogs.Confirm("The cards have unsaved changes (Card tab). Leave anyway?", "Unsaved changes"))
             return;
         if (Categories.HasUnsavedChanges && !_dialogs.Confirm("The categories have unsaved changes (Categories tab). Leave anyway?", "Unsaved changes"))
+            return;
+        if (Leader.HasUnsavedChanges && !_dialogs.Confirm("The leader skill has unsaved changes (Leader Skill tab). Leave anyway?", "Unsaved changes"))
             return;
         _back();
     }

@@ -33,6 +33,14 @@ public partial class ModEditorView : UserControl
         if (Keyboard.FocusedElement is TextBox box)
             BindingOperations.GetBindingExpression(box, TextBox.TextProperty)?.UpdateSource();
 
+        // Leader Skill tab: Ctrl+S saves (name/description, then the row), Ctrl+B opens the condition builder.
+        if (vm.SelectedTab == ModEditorViewModel.LeaderTab)
+        {
+            if (e.Key == Key.S) { vm.Leader.SaveAll(); e.Handled = true; }
+            else if (e.Key == Key.B) { Run(vm.Leader.OpenConditionBuilderCommand); e.Handled = true; }
+            return;
+        }
+
         // Card / Categories tab: Ctrl+S saves that tab; the passive shortcuts don't apply there.
         if (vm.SelectedTab != ModEditorViewModel.PassiveTab)
         {

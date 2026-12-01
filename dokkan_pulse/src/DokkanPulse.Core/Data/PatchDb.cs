@@ -451,18 +451,24 @@ public sealed partial class PatchDb
     ];
 
     /// <summary>
-    /// Removes the mod's own conditions that no passive row in the DB mentions any more.
+    /// Removes the mod's own conditions that no passive or leader skill row in the DB mentions any more.
     /// Matches on the raw text, so even rows with broken JSON keep their conditions.
     /// Built-in game conditions are never touched (they aren't in the mod's ID scheme).
     /// </summary>
+    /// <summary>Tables whose causality_conditions can use the mod's own conditions.</summary>
+    private static readonly string[] ConditionTables = ["passive_skills", "leader_skills"];
+
     private static void DeleteUnusedConditions(SqliteConnection conn, long modId)
     {
         var own = Sql.Ids(conn, "skill_causalities").Where(id => IdAllocator.BelongsTo(id, modId)).ToList();
         if (own.Count == 0) return;
 
-        var texts = Sql.Query(conn,
-            "SELECT causality_conditions FROM passive_skills WHERE causality_conditions IS NOT NULL AND causality_conditions <> ''",
-            r => Sql.Text(r, 0));
+        var texts = new List<string>();
+        foreach (var table in ConditionTables)
+            if (Sql.TableExists(conn, table))
+                texts.AddRange(Sql.Query(conn,
+                    $"SELECT causality_conditions FROM {table} WHERE causality_conditions IS NOT NULL AND causality_conditions <> ''",
+                    r => Sql.Text(r, 0)));
         var used = new HashSet<long>();
         foreach (var t in texts)
         foreach (Match m in Regex.Matches(t, @"\d+"))
@@ -477,12 +483,18 @@ public sealed partial class PatchDb
         try { using var _ = JsonDocument.Parse(string.IsNullOrWhiteSpace(input.EfficacyValues) ? "{}" : input.EfficacyValues); }
         catch (JsonException) { throw new PatchDbException("efficacy_values isn't valid JSON."); }
 
-        var refs = input.Conditions?.Ids().ToList() ?? [];
+        ValidateConditions(input.Conditions, newConditions, "passive");
+    }
+
+    /// <summary>Every new condition is used, and every existing one exists in one of the DBs.</summary>
+    private void ValidateConditions(ConditionNode? conditions, IReadOnlyList<CausalityInput> newConditions, string what)
+    {
+        var refs = conditions?.Ids().ToList() ?? [];
         var placeholders = refs.Where(id => id < 0).Distinct().ToList();
         if (placeholders.Any(p => -p > newConditions.Count))
             throw new PatchDbException("The conditions refer to a new condition that wasn't given.");
         if (placeholders.Count != newConditions.Count)
-            throw new PatchDbException("Every new condition must be used in the passive's conditions.");
+            throw new PatchDbException($"Every new condition must be used in the {what}'s conditions.");
 
         var known = ReadIds("skill_causalities").ToHashSet();
         foreach (var id in refs.Where(id => id > 0).Distinct())

@@ -80,6 +80,7 @@ public sealed class GameReference
     public LookupList SpecialViews => Lookup(LookupKind.SpecialView);
     public LookupList SpecialBonuses => Lookup(LookupKind.SpecialBonus);
     public LookupList PotentialBoards => Lookup(LookupKind.PotentialBoard);
+    public LookupList SubTargetSets => Lookup(LookupKind.SubTargetSet);
 
     // ------------------------------------------------------------------ mod ID clashes
 

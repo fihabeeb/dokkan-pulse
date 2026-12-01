@@ -205,7 +205,7 @@ public sealed class CategoriesTabTests : IDisposable
     {
         var editor = NewModEditor();
         Assert.Equal(ModEditorViewModel.PassiveTab, editor.SelectedTab);
-        Assert.Equal((0, 1, 2), (ModEditorViewModel.CardTab, ModEditorViewModel.CategoriesTab, ModEditorViewModel.PassiveTab));
+        Assert.Equal((0, 1), (ModEditorViewModel.CardTab, ModEditorViewModel.CategoriesTab));     // Leader Skill and Passive follow
 
         var tab = editor.Categories;
         Assert.True(tab.HasNoCards);

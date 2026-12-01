@@ -262,14 +262,6 @@ public sealed partial class PatchDb
         return (Get(IdAllocator.BaseCardId(modId)), Get(IdAllocator.AwakenedCardId(modId)));
     }
 
-    /// <summary>True when leader_skill_sets has a row with the mod ID (the cards point to it).</summary>
-    public bool HasLeaderSkillSet(long modId)
-    {
-        using var conn = Sql.Open(Path, readOnly: true);
-        return Sql.TableExists(conn, "leader_skill_sets") &&
-               Sql.Scalar<long>(conn, "SELECT count(*) FROM leader_skill_sets WHERE id = $id", ("$id", modId)) > 0;
-    }
-
     /// <summary>
     /// Why the mod's cards can't be created, or null: a card ID already exists in either DB.
     /// Never overwrites a card.

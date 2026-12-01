@@ -125,6 +125,11 @@ public sealed partial class CardEditorViewModel : ObservableObject
     /// <summary>"Leader skill not made yet – …" when leader_skill_sets has no row for the mod.</summary>
     [ObservableProperty] public partial string LeaderSkillNote { get; private set; } = "";
 
+    /// <summary>Shows or hides the "leader skill not made yet" note (after the Leader Skill tab creates or removes it).</summary>
+    public void RefreshLeaderSkillNote() =>
+        LeaderSkillNote = Db.HasLeaderSkillSet(ModId) ? ""
+            : $"Leader skill not made yet – comes in the Leader Skill tab. The cards already point to leader_skill_set_id {ModId}.";
+
     public void Load()
     {
         var (c0, c1) = Db.GetCards(ModId);
@@ -133,8 +138,7 @@ public sealed partial class CardEditorViewModel : ObservableObject
         HasCards = c0 != null && c1 != null;
         PartialCardsText = (c0 == null) == (c1 == null) ? ""
             : $"Only card {(c0 != null ? BaseCardId : AwakenedCardId)} exists; the other is missing. Remove it, then create both cards.";
-        LeaderSkillNote = Db.HasLeaderSkillSet(ModId) ? ""
-            : $"Leader skill not made yet – comes in the Leader Skill tab. The cards already point to leader_skill_set_id {ModId}.";
+        RefreshLeaderSkillNote();
         if (HasCards) FillForm(c0!, c1!);
         else UpdateDetails();
         RemoveCommand.NotifyCanExecuteChanged();

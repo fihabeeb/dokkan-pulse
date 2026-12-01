@@ -50,6 +50,9 @@
             <TabItem Header="Categories" AutomationProperties.Name="Categories tab">
                 <views:CategoriesEditorView DataContext="{Binding Categories}" Margin="{StaticResource Above8}" />
             </TabItem>
+            <TabItem Header="Leader Skill" AutomationProperties.Name="Leader Skill tab">
+                <views:LeaderSkillEditorView DataContext="{Binding Leader}" Margin="{StaticResource Above8}" />
+            </TabItem>
             <TabItem Header="Passive" AutomationProperties.Name="Passive tab">
         <Grid Margin="{StaticResource Above8}">
             <Grid.RowDefinitions>
