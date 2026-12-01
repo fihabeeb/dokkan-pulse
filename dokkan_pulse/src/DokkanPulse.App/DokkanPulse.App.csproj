@@ -26,6 +26,11 @@
     <ApplicationIcon>Assets\DokkanPulse.ico</ApplicationIcon>
     <!-- WPF0001: ThemeMode (Fluent theme) is marked experimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- Version shown in the .exe's file properties and on the Settings screen -->
+    <Version>1.0.0</Version>
+    <Product>Dokkan Pulse</Product>
+    <AssemblyTitle>Dokkan Pulse</AssemblyTitle>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
 </Project>

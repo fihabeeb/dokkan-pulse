@@ -126,6 +126,9 @@
                     </StackPanel>
                 </Grid>
             </Border>
+
+            <TextBlock Text="{Binding VersionText, Mode=OneTime}" Style="{StaticResource Caption}" Margin="{StaticResource Above12}"
+                       AutomationProperties.Name="Version" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

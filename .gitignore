@@ -16,3 +16,9 @@ backups/
 
 # Local test copies
 test/
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# Published app (dotnet publish -p:PublishProfile=Release)
+release/

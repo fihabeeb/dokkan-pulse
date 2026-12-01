@@ -30,6 +30,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         BackupCountText = services.BackupCount.ToString(CultureInfo.InvariantCulture);
     }
 
+    /// <summary>"Dokkan Pulse 1.0.0" (the version in the .exe's file properties).</summary>
+    public static string VersionText { get; } = "Dokkan Pulse " + AppVersion();
+
+    private static string AppVersion()
+    {
+        var assembly = typeof(SettingsViewModel).Assembly;
+        var info = System.Reflection.CustomAttributeExtensions
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(assembly)?.InformationalVersion;
+        return string.IsNullOrEmpty(info) ? assembly.GetName().Version?.ToString(3) ?? "" : info.Split('+')[0];
+    }
+
     public bool IsSandbox => _services.IsSandbox;
     public string SettingsFile => _services.Store.FilePath;
 

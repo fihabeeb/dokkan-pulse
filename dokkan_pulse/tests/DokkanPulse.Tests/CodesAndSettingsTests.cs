@@ -297,6 +297,13 @@ public sealed class CodesAndSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Settings_screen_shows_the_version()
+    {
+        Assert.Equal("Dokkan Pulse 1.0.0", SettingsViewModel.VersionText);
+        Assert.Equal(new Version(1, 0, 0, 0), typeof(SettingsViewModel).Assembly.GetName().Version);
+    }
+
+    [Fact]
     public void A_patches_db_given_on_the_command_line_is_not_saved()
     {
         var settingsFile = _tmp.Combine("sandbox", "settings.json");
