@@ -7,6 +7,9 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
+    <!-- A real boolean, for DataTriggers over a MultiBinding (a plain "True" would be compared as text) -->
+    <sys:Boolean x:Key="True">True</sys:Boolean>
+
     <!-- ===== Type scale: use these, never a one-off FontSize ===== -->
     <FontFamily x:Key="UiFont">Segoe UI</FontFamily>
     <FontFamily x:Key="MonoFont">Consolas</FontFamily>

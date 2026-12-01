@@ -160,6 +160,9 @@ public sealed class ViewModelTests : IDisposable
         var v1 = vm.DetailsSections.Single(s => s.Heading == "eff_value1");
         Assert.True(v1.Highlight);
         Assert.Contains("0 = AGL", v1.Text);
+        // shown as a two-column table: value | meaning
+        Assert.True(v1.HasRows);
+        Assert.Contains(new DetailRow("0", "AGL"), v1.Rows!);
 
         vm.ExecTimingId = 17;
         vm.FocusField(ModEditorViewModel.FieldExecTiming);
@@ -179,7 +182,14 @@ public sealed class ViewModelTests : IDisposable
 
         vm.EfficacyId = 103;
         vm.FocusField(ModEditorViewModel.FieldEfficacy);
-        Assert.Contains(vm.DetailsSections, s => s.Heading == "battle_params" && s.Text.Contains("Maximum Turns"));
+        var bp = vm.DetailsSections.Single(s => s.Heading == "battle_params");
+        Assert.Contains("Maximum Turns", bp.Text);
+        Assert.True(bp.HasRows);
+        Assert.Contains(bp.Rows!, r => !r.IsGroup && r.Text.Contains("Maximum Turns"));
+
+        // fields without options stay plain text
+        vm.FocusField("turn");
+        Assert.All(vm.DetailsSections, s => Assert.False(s.HasRows));
     }
 
     [Fact]

@@ -603,13 +603,21 @@ public sealed partial class ModEditorViewModel : ObservableObject
         {
             var text = v.IsUsed ? v.Text : "not used";
             if (v.Options.Count > 0)
+            {
                 text = (v.Label.Length > 0 ? v.Label + "\n" : "") + string.Join("\n", v.Options.Select(o => "  " + o.Display));
-            sections.Add(new DetailSection(v.Column, text, v.Column == focused));
+                sections.Add(new DetailSection(v.Column, text, v.Column == focused,
+                    v.Options.Select(o => new DetailRow(o.Value.ToString(), o.Text)).ToList(), v.Label));
+            }
+            else sections.Add(new DetailSection(v.Column, text, v.Column == focused));
         }
         if (_services.Codes.BattleParamsFor(e.Id) is { } bp)
             sections.Add(new DetailSection("battle_params",
                 string.Join("\n", bp.Groups.Select(g =>
-                    (g.EffValue is int ev ? $"eff_value{ev}:\n" : "") + string.Join("\n", g.Params.Select(p => $"  {p.Index} = {p.Description}"))))));
+                    (g.EffValue is int ev ? $"eff_value{ev}:\n" : "") + string.Join("\n", g.Params.Select(p => $"  {p.Index} = {p.Description}")))),
+                Rows: bp.Groups.SelectMany(g =>
+                        (g.EffValue is int ev ? new[] { new DetailRow("", $"eff_value{ev}", IsGroup: true) } : Array.Empty<DetailRow>())
+                        .Concat(g.Params.Select(p => new DetailRow(p.Index.ToString(), p.Description))))
+                    .ToList()));
         return (e.Display, sections);
     }
 
@@ -651,4 +659,15 @@ public sealed partial class ModEditorViewModel : ObservableObject
 }
 
 /// <summary>One block of the details panel.</summary>
-public sealed record DetailSection(string Heading, string Text, bool Highlight = false);
+/// <summary>
+/// One block in the details panel. Text is the plain version; when Rows is set the panel shows
+/// Intro and then Rows as a small two-column table (value | meaning) instead of Text.
+/// </summary>
+public sealed record DetailSection(string Heading, string Text, bool Highlight = false,
+    IReadOnlyList<DetailRow>? Rows = null, string Intro = "")
+{
+    public bool HasRows => Rows is { Count: > 0 };
+}
+
+/// <summary>A row of a details table: Key = the value (e.g. "0"), Text = its meaning; IsGroup = a sub-heading row.</summary>
+public sealed record DetailRow(string Key, string Text, bool IsGroup = false);

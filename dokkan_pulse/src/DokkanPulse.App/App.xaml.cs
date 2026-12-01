@@ -65,6 +65,16 @@ public sealed class UsedToOpacityConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>True when all the bound values are equal (e.g. a row's ID and the ID being edited).</summary>
+public sealed class AllEqualConverter : IMultiValueConverter
+{
+    public object Convert(object?[] values, Type targetType, object? parameter, CultureInfo culture) =>
+        values.Length > 1 && values[0] != null && values.Skip(1).All(v => Equals(v, values[0]));
+
+    public object[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Visible for false, collapsed for true.</summary>
 public sealed class InverseBoolToVisibilityConverter : IValueConverter
 {
