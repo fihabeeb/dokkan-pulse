@@ -49,6 +49,7 @@ public sealed partial class CodesViewModel : ObservableObject
             new("Target types", CodeLibrary.FileNames[CodeKind.Target], CodeKind.Target),
             new("Calc options", CodeLibrary.FileNames[CodeKind.CalcOption], CodeKind.CalcOption),
             new("Causality conditions", CodeLibrary.FileNames[CodeKind.Causality], CodeKind.Causality),
+            new("Elements", CodeLibrary.FileNames[CodeKind.Element], CodeKind.Element),
             new("Battle params (view only)", CodeLibrary.BattleParamsFileName, null),
         ];
         SelectedList = Lists[1];
@@ -127,7 +128,7 @@ public sealed partial class CodesViewModel : ObservableObject
     // ------------------------------------------------------------------ the form
 
     /// <summary>Fields shown for the selected list (the files have different columns).</summary>
-    public bool HasNotes => Kind is CodeKind.ExecTiming or CodeKind.Target or CodeKind.Efficacy;
+    public bool HasNotes => Kind is CodeKind.ExecTiming or CodeKind.Target or CodeKind.Efficacy or CodeKind.Element;
     public bool HasDescription => Kind is CodeKind.CalcOption or CodeKind.Efficacy;
     public bool HasIdentifier => Kind is CodeKind.Causality;
     public string NameLabel => Kind == CodeKind.Causality ? "Description (shown as the name)" : "Name";
@@ -166,6 +167,7 @@ public sealed partial class CodesViewModel : ObservableObject
         CodeKind.Target => "target type",
         CodeKind.CalcOption => "calc option",
         CodeKind.Causality => "causality type",
+        CodeKind.Element => "element",
         _ => "code",
     };
 

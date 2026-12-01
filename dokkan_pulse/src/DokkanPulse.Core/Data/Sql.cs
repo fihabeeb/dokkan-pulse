@@ -56,6 +56,13 @@ internal static class Sql
             throw new PatchDbException($"The {label} is missing table(s): {string.Join(", ", missing)}.");
     }
 
+    public static bool TableExists(SqliteConnection conn, string table) =>
+        Scalar<long>(conn, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = $n", ("$n", table)) > 0;
+
+    /// <summary>IDs in a table, or none when the table doesn't exist (e.g. a DB without the V2 tables).</summary>
+    public static List<long> IdsIfExists(SqliteConnection conn, string table) =>
+        TableExists(conn, table) ? Ids(conn, table) : [];
+
     public static SqliteCommand Command(SqliteConnection conn, string sql, params (string Name, object? Value)[] args)
     {
         var cmd = conn.CreateCommand();

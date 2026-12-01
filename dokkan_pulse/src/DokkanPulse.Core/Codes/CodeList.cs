@@ -143,7 +143,7 @@ public sealed class CodeList
     }
 
     // ---- column layout per file ----------------------------------------------------
-    // exec timing / target: ID, Type (name), Type Description (notes)
+    // exec timing / target / element: ID, Type (name), Type Description (notes)
     // calc options:         ID, Type (name), Type Description (description)
     // efficacy:             ID, Name, Description, ef_value1, ef_value2, ef_value3, efficacy_values, Notes
     // causality:            ID, Causality (identifier), Causality Description (name), Value 1, Value 2, Value 3
@@ -157,7 +157,7 @@ public sealed class CodeList
 
     private static CodeEntry FromFields(CodeKind kind, long id, string[] f) => kind switch
     {
-        CodeKind.ExecTiming or CodeKind.Target => new CodeEntry
+        CodeKind.ExecTiming or CodeKind.Target or CodeKind.Element => new CodeEntry
         {
             Kind = kind, Id = id, Name = f[1].Trim(), Notes = f[2].Trim(),
         },
@@ -186,7 +186,7 @@ public sealed class CodeList
         f[0] = e.Id.ToString();
         switch (e.Kind)
         {
-            case CodeKind.ExecTiming or CodeKind.Target:
+            case CodeKind.ExecTiming or CodeKind.Target or CodeKind.Element:
                 f[1] = Clean(e.Name); f[2] = Clean(e.Notes);
                 break;
             case CodeKind.CalcOption:

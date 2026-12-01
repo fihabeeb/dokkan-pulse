@@ -10,6 +10,8 @@ public enum CodeKind
     Target,
     CalcOption,
     Causality,
+    /// <summary>Card elements (cards.element), from elements.txt (V2).</summary>
+    Element,
 }
 
 /// <summary>One "N = meaning" choice listed inside a value label, e.g. "0 = AGL".</summary>

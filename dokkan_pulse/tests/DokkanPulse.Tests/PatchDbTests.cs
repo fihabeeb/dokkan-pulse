@@ -79,7 +79,9 @@ public class ModIdCheckTests(GameDbFixture game) : IDisposable
 
         Assert.True(Db.CheckNewModId(first.ToString()).IsOk);
         for (var id = IdAllocator.MinModId; id < first; id++) Assert.Contains(id, blocked);
-        Assert.InRange(blocked.Count, 3000, 5000);   // Concept.md: ~2,600 from the game DB alone (first 50 rows)
+        // V1 tables alone blocked 3,000–5,000 (Concept.md: ~2,600 from the game DB). Since V2.1 the card,
+        // SA, category, leader and active skill tables count too (official cards alone block ~9,000).
+        Assert.InRange(blocked.Count, 15_000, 20_000);
     }
 
     [Fact]

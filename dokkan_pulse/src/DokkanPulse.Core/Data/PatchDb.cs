@@ -50,9 +50,10 @@ public sealed class PatchDb
 
     /// <summary>
     /// Checks a typed mod ID: 6 digits, not already one of the app's mods, and none of its rows
-    /// (the ID itself or any prefixed ID) already exists in passive_skills,
-    /// passive_skill_set_relations, passive_skill_sets or skill_causalities of EITHER database.
-    /// When refused, suggests the next free ID.
+    /// already exists in EITHER database – in the V1 tables (passive_skills,
+    /// passive_skill_set_relations, passive_skill_sets, skill_causalities) and the V2 character
+    /// tables (the two card IDs, the prefixed rows, leader/active skill sets = the mod ID).
+    /// See <see cref="IdAllocator.Schemes"/>. When refused, suggests the next free ID.
     /// </summary>
     public ModIdCheck CheckNewModId(string? text)
     {
@@ -76,25 +77,29 @@ public sealed class PatchDb
         return new ModIdCheck(modId, null, [], null);
     }
 
-    /// <summary>Every existing row in either DB that follows <paramref name="modId"/>'s ID pattern.</summary>
-    public IReadOnlyList<IdClash> ClashesFor(long modId) =>
-        AllIds().Where(x => IdAllocator.BelongsTo(x.Id, modId))
-                .OrderBy(x => x.Database == GameReference.Label ? 0 : 1).ThenBy(x => x.Table).ThenBy(x => x.Id)
-                .Select(x => new IdClash(x.Database, x.Table, x.Id))
-                .ToList();
+    /// <summary>Every existing row in either DB that a new mod <paramref name="modId"/> would overwrite.</summary>
+    public IReadOnlyList<IdClash> ClashesFor(long modId)
+    {
+        var game = _game.RowsClashingWith(modId).Select(x => (Database: GameReference.Label, x.Table, x.Id));
+        var mine = PatchIds().Where(x => IdAllocator.Clashes(x.Scheme, x.Id, modId)).Select(x => (Database: Label, x.Table, x.Id));
+        return game.Concat(mine)
+            .OrderBy(x => x.Database == GameReference.Label ? 0 : 1).ThenBy(x => TableOrder(x.Table)).ThenBy(x => x.Id)
+            .Select(x => new IdClash(x.Database, x.Table, x.Id))
+            .ToList();
+    }
+
+    private static int TableOrder(string table) => IdAllocator.Schemes.Keys.ToList().IndexOf(table);
 
     /// <summary>
-    /// All 6-digit mod IDs that can't be used. Each existing ID blocks exactly one mod ID:
-    /// itself if it has 6 digits, otherwise its last 6 digits (e.g. 2100000 is row 2 of 100000).
+    /// All 6-digit mod IDs that can't be used. Each existing row blocks at most one mod ID
+    /// (see <see cref="IdAllocator.BlockedModId"/>): e.g. passive 2100000 blocks 100000, card 1003911 blocks 100391.
     /// </summary>
     public IReadOnlySet<long> BlockedModIds()
     {
         var blocked = new HashSet<long>(_mods.Load().Select(m => m.ModId));
-        foreach (var (_, _, id) in AllIds())
-        {
-            if (id is >= IdAllocator.MinModId and <= IdAllocator.MaxModId) blocked.Add(id);
-            else if (id > IdAllocator.MaxModId && id % 1_000_000 >= IdAllocator.MinModId) blocked.Add(id % 1_000_000);
-        }
+        blocked.UnionWith(_game.BlockedModIds);
+        foreach (var (_, scheme, id) in PatchIds())
+            if (IdAllocator.BlockedModId(scheme, id) is { } modId) blocked.Add(modId);
         return blocked;
     }
 
@@ -109,18 +114,41 @@ public sealed class PatchDb
         throw new PatchDbException("No free 6-digit mod IDs left.");
     }
 
-    private IEnumerable<(string Database, string Table, long Id)> AllIds()
+    /// <summary>IDs of the V1 and V2 tables in this DB (V2 tables it doesn't have are skipped).</summary>
+    private List<(string Table, IdScheme Scheme, long Id)> PatchIds()
     {
+        using var conn = Sql.Open(Path, readOnly: true);
+        var all = new List<(string, IdScheme, long)>();
+        foreach (var (table, scheme) in IdAllocator.Schemes)
+        foreach (var id in Sql.IdsIfExists(conn, table))
+            all.Add((table, scheme, id));
+        return all;
+    }
+
+    // =====================================================================
+    // Leader skill efficacy codes (V2)
+    // =====================================================================
+
+    /// <summary>
+    /// Every efficacy_type used in leader_skills of the game DB or this DB, with how often in each,
+    /// and an official example (from the game DB) where there is one. Sorted by code.
+    /// </summary>
+    public IReadOnlyList<LeaderEfficacyUse> LeaderEfficacies()
+    {
+        var mine = new Dictionary<long, int>();
         using (var conn = Sql.Open(Path, readOnly: true))
         {
-            foreach (var table in Sql.V1Tables)
-            foreach (var id in Sql.Ids(conn, table))
-                yield return (Label, table, id);
+            if (Sql.TableExists(conn, "leader_skills"))
+                foreach (var (type, uses) in Sql.Query(conn,
+                             "SELECT efficacy_type, count(*) FROM leader_skills GROUP BY efficacy_type",
+                             r => (Sql.Long(r, 0), (int)Sql.Long(r, 1))))
+                    mine[type] = uses;
         }
 
-        foreach (var table in Sql.V1Tables)
-        foreach (var id in _game.IdsIn(table))
-            yield return (GameReference.Label, table, id);
+        var all = _game.LeaderEfficacies.ToDictionary(u => u.EfficacyType, u => u with { MyUses = mine.GetValueOrDefault(u.EfficacyType) });
+        foreach (var (type, uses) in mine)
+            all.TryAdd(type, new LeaderEfficacyUse(type, 0, uses, null));
+        return all.Values.OrderBy(u => u.EfficacyType).ToList();
     }
 
     // =====================================================================

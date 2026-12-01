@@ -4,7 +4,9 @@ namespace DokkanPulse.Core.Data;
 
 /// <summary>
 /// The game's own data (database_decrypted.db), always opened READ-ONLY.
-/// V1 uses its skill_causalities (built-in conditions) and the IDs of the four V1 tables.
+/// V1 uses its skill_causalities (built-in conditions) and the IDs of the four V1 tables; those load
+/// at start-up. The V2 data (picker lists, IDs of the character tables, leader skill efficacy codes)
+/// loads the first time it's asked for, so start-up isn't slower.
 /// </summary>
 public sealed class GameReference
 {
@@ -12,6 +14,11 @@ public sealed class GameReference
 
     private readonly Dictionary<long, SkillCausality> _causalities;
     private readonly Dictionary<string, IReadOnlyList<long>> _ids = [];
+    private readonly Dictionary<string, IReadOnlyList<long>> _v2Ids = [];
+    private readonly Dictionary<LookupKind, LookupList> _lookups = [];
+    private readonly Lock _lock = new();
+    private readonly Lazy<IReadOnlyDictionary<long, IReadOnlyList<(string Table, long Id)>>> _byBlockedModId;
+    private readonly Lazy<IReadOnlyList<LeaderEfficacyUse>> _leaderEfficacies;
 
     public GameReference(string gameDbPath, CodeLibrary? codes = null)
     {
@@ -22,6 +29,8 @@ public sealed class GameReference
         Sql.RequireTables(conn, Label, Sql.V1Tables);
 
         foreach (var table in Sql.V1Tables) _ids[table] = Sql.Ids(conn, table);
+        _byBlockedModId = new(IndexByBlockedModId);
+        _leaderEfficacies = new(LoadLeaderEfficacies);
 
         _causalities = Sql.Query(conn,
                 "SELECT id, causality_type, cau_val1, cau_val2, cau_val3, created_at, updated_at FROM skill_causalities ORDER BY id",
@@ -33,8 +42,101 @@ public sealed class GameReference
     public string Path { get; }
     public CodeLibrary? Codes { get; }
 
-    /// <summary>IDs in one of the four V1 tables of the game DB.</summary>
-    public IReadOnlyList<long> IdsIn(string table) => _ids[table];
+    /// <summary>IDs in one of the V1 tables, or (loaded on first use) one of the V2 character tables of the game DB.</summary>
+    public IReadOnlyList<long> IdsIn(string table)
+    {
+        if (_ids.TryGetValue(table, out var ids)) return ids;
+        if (!IdAllocator.V2Tables.Contains(table)) throw new ArgumentException($"Not a V1 or V2 table: {table}", nameof(table));
+        lock (_lock)
+        {
+            if (_v2Ids.TryGetValue(table, out ids)) return ids;
+            using var conn = Sql.Open(Path, readOnly: true);
+            return _v2Ids[table] = Sql.IdsIfExists(conn, table);
+        }
+    }
+
+    // ------------------------------------------------------------------ V2 picker lists
+
+    /// <summary>A searchable list with names (characters, card_unique_infos, link_skills …), loaded on first use.</summary>
+    public LookupList Lookup(LookupKind kind)
+    {
+        lock (_lock)
+        {
+            if (_lookups.TryGetValue(kind, out var list)) return list;
+            var (table, sql) = LookupList.Sources[kind];
+            using var conn = Sql.Open(Path, readOnly: true);
+            var items = Sql.TableExists(conn, table)
+                ? Sql.Query(conn, sql, r => new LookupItem(Sql.Long(r, 0), Sql.Text(r, 1).Trim(), Sql.Text(r, 2).Trim()))
+                : [];
+            return _lookups[kind] = new LookupList(kind, table, items);
+        }
+    }
+
+    public LookupList Characters => Lookup(LookupKind.Character);
+    public LookupList CardUniqueInfos => Lookup(LookupKind.CardUniqueInfo);
+    public LookupList LinkSkills => Lookup(LookupKind.LinkSkill);
+    public LookupList CardCategories => Lookup(LookupKind.CardCategory);
+    public LookupList UltimateSpecials => Lookup(LookupKind.UltimateSpecial);
+    public LookupList SpecialViews => Lookup(LookupKind.SpecialView);
+    public LookupList SpecialBonuses => Lookup(LookupKind.SpecialBonus);
+    public LookupList PotentialBoards => Lookup(LookupKind.PotentialBoard);
+
+    // ------------------------------------------------------------------ mod ID clashes
+
+    /// <summary>
+    /// The game DB's rows (V1 and V2 tables) that a new mod ID would clash with, e.g. 100391 →
+    /// card 1003911. Built once, on first use.
+    /// </summary>
+    public IReadOnlyList<(string Table, long Id)> RowsClashingWith(long modId) =>
+        _byBlockedModId.Value.TryGetValue(modId, out var rows) ? rows : [];
+
+    /// <summary>Every mod ID that some game DB row blocks.</summary>
+    public IEnumerable<long> BlockedModIds => _byBlockedModId.Value.Keys;
+
+    private IReadOnlyDictionary<long, IReadOnlyList<(string Table, long Id)>> IndexByBlockedModId()
+    {
+        var index = new Dictionary<long, List<(string, long)>>();
+        foreach (var (table, scheme) in IdAllocator.Schemes)
+        foreach (var id in IdsIn(table))
+        {
+            if (IdAllocator.BlockedModId(scheme, id) is not { } modId) continue;
+            if (!index.TryGetValue(modId, out var rows)) index[modId] = rows = [];
+            rows.Add((table, id));
+        }
+        return index.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<(string, long)>)kv.Value);
+    }
+
+    // ------------------------------------------------------------------ leader skill efficacy codes
+
+    /// <summary>
+    /// Every efficacy_type used in the game DB's leader_skills, with how often and one official example
+    /// (the lowest leader_skills ID using it). Loaded on first use. See also PatchDb.LeaderEfficacies.
+    /// </summary>
+    public IReadOnlyList<LeaderEfficacyUse> LeaderEfficacies => _leaderEfficacies.Value;
+
+    private IReadOnlyList<LeaderEfficacyUse> LoadLeaderEfficacies()
+    {
+        using var conn = Sql.Open(Path, readOnly: true);
+        if (!Sql.TableExists(conn, "leader_skills")) return [];
+        var hasSets = Sql.TableExists(conn, "leader_skill_sets");
+        var sql = hasSets
+            ? """
+              SELECT l.efficacy_type, u.uses, l.id, l.leader_skill_set_id, s.name, s.description, l.efficacy_values
+              FROM (SELECT efficacy_type, count(*) AS uses, min(id) AS first_id FROM leader_skills GROUP BY efficacy_type) u
+              JOIN leader_skills l ON l.id = u.first_id
+              LEFT JOIN leader_skill_sets s ON s.id = l.leader_skill_set_id
+              ORDER BY l.efficacy_type
+              """
+            : """
+              SELECT l.efficacy_type, u.uses, l.id, l.leader_skill_set_id, NULL, NULL, l.efficacy_values
+              FROM (SELECT efficacy_type, count(*) AS uses, min(id) AS first_id FROM leader_skills GROUP BY efficacy_type) u
+              JOIN leader_skills l ON l.id = u.first_id
+              ORDER BY l.efficacy_type
+              """;
+        return Sql.Query(conn, sql, r => new LeaderEfficacyUse(
+            Sql.Long(r, 0), (int)Sql.Long(r, 1), 0,
+            new LeaderSkillExample(Sql.Long(r, 2), Sql.Long(r, 3), Sql.Text(r, 4).Trim(), Sql.Text(r, 5).Trim(), Sql.Text(r, 6).Trim())));
+    }
 
     public IReadOnlyCollection<SkillCausality> Causalities => _causalities.Values;
 

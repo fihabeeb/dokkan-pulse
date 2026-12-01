@@ -1,0 +1,15 @@
+Elements
+"element" is a card's type (cards.element): 1x = Super, 2x = Extreme; the last digit is the type (0 AGL, 1 TEQ, 2 INT, 3 STR, 4 PHY).
+
+Elements
+Element ID	Element	Notes
+10	Super AGL	awakening_element_type 1; potential_board_id 20 (awakened card only)
+11	Super TEQ	awakening_element_type 1; potential_board_id 21 (awakened card only)
+12	Super INT	awakening_element_type 1; potential_board_id 22 (awakened card only)
+13	Super STR	awakening_element_type 1; potential_board_id 23 (awakened card only)
+14	Super PHY	awakening_element_type 1; potential_board_id 24 (awakened card only)
+20	Extreme AGL	awakening_element_type 2; potential_board_id 20 (awakened card only)
+21	Extreme TEQ	awakening_element_type 2; potential_board_id 21 (awakened card only)
+22	Extreme INT	awakening_element_type 2; potential_board_id 22 (awakened card only)
+23	Extreme STR	awakening_element_type 2; potential_board_id 23 (awakened card only)
+24	Extreme PHY	awakening_element_type 2; potential_board_id 24 (awakened card only)

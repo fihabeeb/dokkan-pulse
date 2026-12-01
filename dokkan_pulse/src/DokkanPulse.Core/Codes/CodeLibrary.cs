@@ -13,6 +13,7 @@ public sealed class CodeLibrary
         [CodeKind.Target] = "target types.txt",
         [CodeKind.CalcOption] = "calc options.txt",
         [CodeKind.Causality] = "causality conditions.txt",
+        [CodeKind.Element] = "elements.txt",
     };
 
     public const string BattleParamsFileName = "battle params.txt";
@@ -72,6 +73,7 @@ public sealed class CodeLibrary
     public CodeList Targets => this[CodeKind.Target];
     public CodeList CalcOptions => this[CodeKind.CalcOption];
     public CodeList Causalities => this[CodeKind.Causality];
+    public CodeList Elements => this[CodeKind.Element];
 
     public BattleParamSection? BattleParamsFor(long efficacyType) =>
         BattleParams.FirstOrDefault(s => s.EfficacyType == efficacyType);
