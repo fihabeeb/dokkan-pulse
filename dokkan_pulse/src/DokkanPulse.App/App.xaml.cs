@@ -55,6 +55,16 @@ public sealed class EmptyToCollapsedConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>1 when the value is used, dimmed (0.45) when it isn't.</summary>
+public sealed class UsedToOpacityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is false ? 0.45 : 1.0;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Visible for false, collapsed for true.</summary>
 public sealed class InverseBoolToVisibilityConverter : IValueConverter
 {

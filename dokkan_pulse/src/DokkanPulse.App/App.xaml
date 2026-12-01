@@ -15,6 +15,7 @@
             <local:NullToCollapsedConverter x:Key="NullToCollapsed" />
             <local:EmptyToCollapsedConverter x:Key="EmptyToCollapsed" />
             <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
+            <local:UsedToOpacityConverter x:Key="UsedToOpacity" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

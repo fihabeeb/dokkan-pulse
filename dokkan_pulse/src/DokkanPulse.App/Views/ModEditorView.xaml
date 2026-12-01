@@ -3,9 +3,23 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:DokkanPulse.App.Controls">
     <UserControl.Resources>
-        <!-- Value labels: greyed + italic when the chosen efficacy doesn't use the value -->
-        <Style x:Key="ValueLabel" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
-            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        <!-- Status toast: green for success, red for errors (MessageIsError) -->
+        <Style x:Key="Toast" TargetType="Border">
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,4,4,4" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Background" Value="{DynamicResource SuccessBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource SuccessBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding MessageIsError}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ErrorBackgroundBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource ErrorBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Resources>
 
@@ -57,115 +71,149 @@
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding FormTitle}" Style="{StaticResource SectionTitle}" />
 
-                    <!-- Buttons + message -->
-                    <StackPanel DockPanel.Dock="Bottom" Margin="{StaticResource Above12}">
-                        <StackPanel Orientation="Horizontal">
-                            <Button Content="Add as new row" Command="{Binding AddNewCommand}" Style="{StaticResource PrimaryButton}" />
-                            <Button Content="Save changes" Command="{Binding SaveChangesCommand}" />
+                    <!-- Buttons: one main button (Add when new, Save changes when editing); Delete apart on the right;
+                         the status toast in between -->
+                    <DockPanel DockPanel.Dock="Bottom" Margin="{StaticResource Above8}" LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                            <!-- Add: main button when making a new row -->
+                            <Button Content="Add as new row" Command="{Binding AddNewCommand}" Style="{StaticResource PrimaryButton}"
+                                    Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <!-- Save changes: main button when editing (Add stays available, as a normal button) -->
+                            <Button Content="Save changes" Command="{Binding SaveChangesCommand}" Style="{StaticResource PrimaryButton}"
+                                    Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Content="Add as new row" Command="{Binding AddNewCommand}"
+                                    Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Copy to new" Command="{Binding NewFromThisCommand}"
                                     Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Clear" Command="{Binding ClearCommand}" />
-                            <Button Content="Delete row" Command="{Binding DeleteCommand}" Style="{StaticResource DangerButton}" Margin="{StaticResource Left16}" />
                         </StackPanel>
-                        <TextBlock Text="{Binding Message}" Style="{StaticResource StatusMessage}" Margin="{StaticResource Above8}"
-                                   Visibility="{Binding Message, Converter={StaticResource EmptyToCollapsed}}" />
-                    </StackPanel>
+                        <Button DockPanel.Dock="Right" Content="Delete row" Command="{Binding DeleteCommand}" Style="{StaticResource DangerButton}"
+                                Margin="{StaticResource Left16}" />
+                        <!-- Status toast: success fades after a few seconds, errors stay until dismissed or the next action -->
+                        <Border x:Name="Toast" Style="{StaticResource Toast}" Margin="{StaticResource Left8}"
+                                Visibility="{Binding Message, Converter={StaticResource EmptyToCollapsed}}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="✕" Click="DismissToast_Click" ToolTip="Dismiss" AutomationProperties.Name="Dismiss"
+                                        MinWidth="0" MinHeight="0" Padding="4,0" Margin="{StaticResource Left8}"
+                                        Background="Transparent" BorderThickness="0" Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}" />
+                                <TextBlock x:Name="ToastText" Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                    </DockPanel>
 
-                    <!-- Fields: one grid, two label/field pairs per row, every row the same height.
-                         Each field's container has Tag = column name, for the details panel. -->
+                    <!-- Fields in labelled sections. Tab order follows the sections: When, Who, What, Values, Conditions.
+                         Each field's Tag = column name: shown under the label and used by the details panel. -->
                     <Grid x:Name="Form" PreviewGotKeyboardFocus="Form_PreviewGotKeyboardFocus">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource FormLabelWidth}" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="{StaticResource FormGutterWidth}" />
-                            <ColumnDefinition Width="{StaticResource FormLabelWidth}" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="{StaticResource FormRowHeight}" />
-                            <RowDefinition Height="{StaticResource FormRowHeight}" />
-                            <RowDefinition Height="{StaticResource FormRowHeight}" />
-                            <RowDefinition Height="{StaticResource FormRowHeight}" />
-                            <RowDefinition Height="{StaticResource FormRowHeight}" />
-                            <RowDefinition Height="{StaticResource FormRowHeight}" />
-                            <RowDefinition Height="{StaticResource FormRowHeight}" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <!-- row 0 -->
-                        <TextBlock Text="exec_timing_type" Style="{StaticResource FieldLabel}" />
-                        <c:CodePicker Grid.Column="1" Height="{StaticResource FieldHeight}" Tag="exec_timing_type"
-                                      List="{Binding ExecTimings}" SelectedId="{Binding ExecTimingId}" />
-                        <TextBlock Grid.Column="3" Text="efficacy_type" Style="{StaticResource FieldLabel}" FontWeight="SemiBold" />
-                        <c:CodePicker Grid.Column="4" Height="{StaticResource FieldHeight}" Tag="efficacy_type"
-                                      List="{Binding Efficacies}" SelectedId="{Binding EfficacyId}" />
+                        <!-- left: When + Who -->
+                        <StackPanel>
+                            <HeaderedContentControl Style="{StaticResource FormSection}" Header="When">
+                                <StackPanel>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="When it triggers" Tag="exec_timing_type">
+                                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding ExecTimings}" SelectedId="{Binding ExecTimingId}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Turns it lasts" Tag="turn">
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding TurnText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Chance (%)" Tag="probability">
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding ProbabilityText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Once only" Tag="is_once">
+                                        <CheckBox IsChecked="{Binding IsOnce}" Content="Activates only once" VerticalAlignment="Center" />
+                                    </HeaderedContentControl>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource FormSection}" Header="Who">
+                                <StackPanel>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Who it affects" Tag="target_type">
+                                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Targets}" SelectedId="{Binding TargetId}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Sub-target set" Tag="sub_target_type_set_id">
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding SubTargetText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </HeaderedContentControl>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                        </StackPanel>
 
-                        <!-- row 1 -->
-                        <TextBlock Grid.Row="1" Text="target_type" Style="{StaticResource FieldLabel}" />
-                        <c:CodePicker Grid.Row="1" Grid.Column="1" Height="{StaticResource FieldHeight}" Tag="target_type"
-                                      List="{Binding Targets}" SelectedId="{Binding TargetId}" />
-                        <TextBlock Grid.Row="1" Grid.Column="3" Text="sub_target_type_set_id" Style="{StaticResource FieldLabel}" />
-                        <TextBox Grid.Row="1" Grid.Column="4" Height="{StaticResource FieldHeight}" Tag="sub_target_type_set_id"
-                                 Text="{Binding SubTargetText, UpdateSourceTrigger=PropertyChanged}" />
+                        <!-- right: What + Values -->
+                        <StackPanel Grid.Column="2">
+                            <HeaderedContentControl Style="{StaticResource FormSection}" Header="What">
+                                <StackPanel>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Effect" Tag="efficacy_type" FontWeight="SemiBold">
+                                        <c:CodePicker Height="{StaticResource FieldHeight}" FontWeight="Normal" List="{Binding Efficacies}" SelectedId="{Binding EfficacyId}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="How it's calculated" Tag="calc_option">
+                                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CalcOptions}" SelectedId="{Binding CalcOptionId}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Effect ID (intros)" Tag="passive_skill_effect_id">
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffectIdText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </HeaderedContentControl>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <!-- Values: labels follow the chosen efficacy; values it doesn't use are dimmed -->
+                            <HeaderedContentControl Style="{StaticResource FormSection}" Header="Values">
+                                <StackPanel>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding EffValue1Label}" Tag="eff_value1"
+                                                            Opacity="{Binding EffValue1Used, Converter={StaticResource UsedToOpacity}}">
+                                        <DockPanel>
+                                            <ComboBox Style="{StaticResource OptionPicker}" Tag="1" ItemsSource="{Binding EffValue1Options}"
+                                                      SelectionChanged="OptionPicked"
+                                                      Visibility="{Binding EffValue1Options, Converter={StaticResource EmptyToCollapsed}}" />
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffValue1Text, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DockPanel>
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding EffValue2Label}" Tag="eff_value2"
+                                                            Opacity="{Binding EffValue2Used, Converter={StaticResource UsedToOpacity}}">
+                                        <DockPanel>
+                                            <ComboBox Style="{StaticResource OptionPicker}" Tag="2" ItemsSource="{Binding EffValue2Options}"
+                                                      SelectionChanged="OptionPicked"
+                                                      Visibility="{Binding EffValue2Options, Converter={StaticResource EmptyToCollapsed}}" />
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffValue2Text, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DockPanel>
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding EffValue3Label}" Tag="eff_value3"
+                                                            Opacity="{Binding EffValue3Used, Converter={StaticResource UsedToOpacity}}">
+                                        <DockPanel>
+                                            <ComboBox Style="{StaticResource OptionPicker}" Tag="3" ItemsSource="{Binding EffValue3Options}"
+                                                      SelectionChanged="OptionPicked"
+                                                      Visibility="{Binding EffValue3Options, Converter={StaticResource EmptyToCollapsed}}" />
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffValue3Text, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DockPanel>
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding EfficacyValuesLabel}" Tag="efficacy_values"
+                                                            Opacity="{Binding EfficacyValuesUsed, Converter={StaticResource UsedToOpacity}}">
+                                        <TextBox Height="{StaticResource FieldHeight}" FontFamily="{StaticResource MonoFont}"
+                                                 Text="{Binding EfficacyValuesText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </HeaderedContentControl>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                        </StackPanel>
 
-                        <!-- row 2 -->
-                        <TextBlock Grid.Row="2" Text="calc_option" Style="{StaticResource FieldLabel}" />
-                        <c:CodePicker Grid.Row="2" Grid.Column="1" Height="{StaticResource FieldHeight}" Tag="calc_option"
-                                      List="{Binding CalcOptions}" SelectedId="{Binding CalcOptionId}" />
-                        <TextBlock Grid.Row="2" Grid.Column="3" Text="passive_skill_effect_id" Style="{StaticResource FieldLabel}" />
-                        <TextBox Grid.Row="2" Grid.Column="4" Height="{StaticResource FieldHeight}" Tag="passive_skill_effect_id"
-                                 Text="{Binding EffectIdText, UpdateSourceTrigger=PropertyChanged}" />
-
-                        <!-- row 3 -->
-                        <TextBlock Grid.Row="3" Text="turn" Style="{StaticResource FieldLabel}" />
-                        <TextBox Grid.Row="3" Grid.Column="1" Height="{StaticResource FieldHeight}" Tag="turn"
-                                 Text="{Binding TurnText, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBlock Grid.Row="3" Grid.Column="3" Text="probability" Style="{StaticResource FieldLabel}" />
-                        <DockPanel Grid.Row="3" Grid.Column="4" VerticalAlignment="Center">
-                            <CheckBox DockPanel.Dock="Right" Content="is__once" IsChecked="{Binding IsOnce}" Tag="is_once"
-                                      VerticalAlignment="Center" Margin="{StaticResource Left12}" />
-                            <TextBox Height="{StaticResource FieldHeight}" Tag="probability" Text="{Binding ProbabilityText, UpdateSourceTrigger=PropertyChanged}" />
-                        </DockPanel>
-
-                        <!-- row 4: eff values relabel for the chosen efficacy -->
-                        <TextBlock Grid.Row="4" Style="{StaticResource ValueLabel}" Text="{Binding EffValue1Label}" />
-                        <DockPanel Grid.Row="4" Grid.Column="1" Tag="eff_value1" VerticalAlignment="Center">
-                            <ComboBox Style="{StaticResource OptionPicker}" Tag="1" ItemsSource="{Binding EffValue1Options}"
-                                      SelectionChanged="OptionPicked"
-                                      Visibility="{Binding EffValue1Options, Converter={StaticResource EmptyToCollapsed}}" />
-                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffValue1Text, UpdateSourceTrigger=PropertyChanged}" />
-                        </DockPanel>
-                        <TextBlock Grid.Row="4" Grid.Column="3" Style="{StaticResource ValueLabel}" Text="{Binding EffValue2Label}" />
-                        <DockPanel Grid.Row="4" Grid.Column="4" Tag="eff_value2" VerticalAlignment="Center">
-                            <ComboBox Style="{StaticResource OptionPicker}" Tag="2" ItemsSource="{Binding EffValue2Options}"
-                                      SelectionChanged="OptionPicked"
-                                      Visibility="{Binding EffValue2Options, Converter={StaticResource EmptyToCollapsed}}" />
-                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffValue2Text, UpdateSourceTrigger=PropertyChanged}" />
-                        </DockPanel>
-
-                        <!-- row 5 -->
-                        <TextBlock Grid.Row="5" Style="{StaticResource ValueLabel}" Text="{Binding EffValue3Label}" />
-                        <DockPanel Grid.Row="5" Grid.Column="1" Tag="eff_value3" VerticalAlignment="Center">
-                            <ComboBox Style="{StaticResource OptionPicker}" Tag="3" ItemsSource="{Binding EffValue3Options}"
-                                      SelectionChanged="OptionPicked"
-                                      Visibility="{Binding EffValue3Options, Converter={StaticResource EmptyToCollapsed}}" />
-                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffValue3Text, UpdateSourceTrigger=PropertyChanged}" />
-                        </DockPanel>
-                        <TextBlock Grid.Row="5" Grid.Column="3" Style="{StaticResource ValueLabel}" Text="{Binding EfficacyValuesLabel}" />
-                        <TextBox Grid.Row="5" Grid.Column="4" Height="{StaticResource FieldHeight}" Tag="efficacy_values"
-                                 Text="{Binding EfficacyValuesText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}" />
-
-                        <!-- row 6: conditions (same row height as the rest); row 7: what they mean -->
-                        <TextBlock Grid.Row="6" Text="causality_conditions" Style="{StaticResource FieldLabel}" />
-                        <DockPanel Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="4" Tag="causality_conditions" VerticalAlignment="Center">
-                            <Button DockPanel.Dock="Right" Content="Builder…" Margin="{StaticResource Left8}"
-                                    Command="{Binding OpenConditionBuilderCommand}"
-                                    ToolTip="Add new, this mod's or built-in conditions and combine them with AND / OR" />
-                            <TextBox Height="{StaticResource FieldHeight}" FontFamily="{StaticResource MonoFont}"
-                                     Text="{Binding ConditionsText, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTip="Condition IDs joined with &amp; (AND) / | (OR), brackets for groups, e.g. 2122|(1742&amp;1743). new1, new2 … are new conditions from the builder. Blank = none." />
-                        </DockPanel>
-                        <TextBlock Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding ConditionsPreview}" Style="{StaticResource MonoCaption}" />
+                        <!-- bottom, full width: Conditions -->
+                        <HeaderedContentControl Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource FormSection}" Header="Conditions" Margin="0">
+                            <HeaderedContentControl Style="{StaticResource FormField}" Header="Condition IDs" Tag="causality_conditions">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Builder…" Margin="{StaticResource Left8}"
+                                                Command="{Binding OpenConditionBuilderCommand}"
+                                                ToolTip="Add new, this mod's or built-in conditions and combine them with AND / OR" />
+                                        <TextBox Height="{StaticResource FieldHeight}" FontFamily="{StaticResource MonoFont}"
+                                                 Text="{Binding ConditionsText, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Condition IDs joined with &amp; (AND) / | (OR), brackets for groups, e.g. 2122|(1742&amp;1743). new1, new2 … are new conditions from the builder. Blank = none." />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding ConditionsPreview}" Style="{StaticResource MonoCaption}" Margin="{StaticResource Above4}" />
+                                </StackPanel>
+                            </HeaderedContentControl>
+                        </HeaderedContentControl>
                     </Grid>
                 </DockPanel>
             </Border>
@@ -174,7 +222,7 @@
             <Border Grid.Column="1" Margin="{StaticResource Left12}" Padding="{StaticResource Pad12}" Style="{StaticResource NoteCard}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding DetailsTitle}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="330">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="460" VerticalAlignment="Top">
                         <ItemsControl ItemsSource="{Binding DetailsSections}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

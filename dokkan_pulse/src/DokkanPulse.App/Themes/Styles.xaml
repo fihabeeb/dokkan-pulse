@@ -215,4 +215,51 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
+
+    <!-- ===== Sectioned forms ===== -->
+    <!-- A labelled group of fields: Header = section name (e.g. "When"), Content = the fields -->
+    <Style x:Key="FormSection" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Margin" Value="{StaticResource Below12}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <StackPanel>
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Margin="{StaticResource Below8}">
+                            <TextBlock Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}" Margin="{StaticResource Below4}" />
+                        </Border>
+                        <ContentPresenter />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- One field: Header = plain-English label, Tag = the real column name (shown small underneath,
+         and used by the details panel to know which field has focus), Content = the input -->
+    <Style x:Key="FormField" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Margin" Value="{StaticResource Below4}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Grid MinHeight="36">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource FormLabelWidth}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="{StaticResource Right8}">
+                            <TextBlock Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource MonoCaption}" />
+                        </StackPanel>
+                        <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>
