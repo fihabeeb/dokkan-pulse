@@ -17,6 +17,23 @@ public class CodeLibraryReadTests
     }
 
     [Fact]
+    public void Dropdown_summary_is_one_line_from_description_or_notes()
+    {
+        // efficacy: Description
+        Assert.Equal(Lib.Efficacies.Find(120)!.Description.Trim(), Lib.Efficacies.Find(120)!.Summary);
+        // exec timing keeps its description in Notes
+        var timing = Lib.ExecTimings.Find(1)!;
+        Assert.Equal("", timing.Description);
+        Assert.Equal(timing.Notes.Replace("\r", "").Replace("\n", " ").Trim().Length > 0, timing.Summary.Length > 0);
+        Assert.All(Lib.Efficacies.Entries.Concat(Lib.ExecTimings.Entries).Concat(Lib.Targets.Entries).Concat(Lib.CalcOptions.Entries),
+            e => Assert.DoesNotContain('\n', e.Summary));
+
+        var made = new CodeEntry { Kind = CodeKind.Target, Id = 9, Name = "x", Description = "", Notes = "line one\r\n  line two " };
+        Assert.Equal("line one line two", made.Summary);
+        Assert.Equal("", new CodeEntry { Kind = CodeKind.Target, Id = 9, Name = "x" }.Summary);
+    }
+
+    [Fact]
     public void List_sizes_match_the_files()
     {
         Assert.Equal(13, Lib.ExecTimings.Entries.Count);

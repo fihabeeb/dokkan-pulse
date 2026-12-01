@@ -59,6 +59,19 @@ public sealed partial record CodeEntry
     public string Display => $"{Id} – {Name}";
 
     /// <summary>
+    /// One line describing the code, for the dropdown: the description, or the notes when there's
+    /// none (exec timing / target keep their description there). Line breaks become spaces; "" if neither.
+    /// </summary>
+    public string Summary
+    {
+        get
+        {
+            var text = Description.Length > 0 ? Description : Notes;
+            return string.Join(' ', text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+    }
+
+    /// <summary>
     /// Marked unused/obsolete in the file (e.g. "Does not exist anymore", "Completely unused").
     /// Shown greyed out. Typing "obsolete" into a code's notes also marks it.
     /// </summary>
