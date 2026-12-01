@@ -54,4 +54,27 @@ public partial class ConditionBuilderWindow : Window
         command.Execute(option);
         box.SelectedItem = null;
     }
+
+    /// <summary>Copy button beside a preview line: the text is in the button's Tag.</summary>
+    private void Copy_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string text } || Vm is null) return;
+        if (text.Length == 0)
+        {
+            Vm.MessageIsError = false;
+            Vm.Message = "Nothing to copy – that line is empty.";
+            return;
+        }
+        try
+        {
+            Clipboard.SetText(text);
+            Vm.MessageIsError = false;
+            Vm.Message = "Copied.";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            Vm.MessageIsError = true;
+            Vm.Message = "Couldn't copy – the clipboard is busy. Try again.";
+        }
+    }
 }

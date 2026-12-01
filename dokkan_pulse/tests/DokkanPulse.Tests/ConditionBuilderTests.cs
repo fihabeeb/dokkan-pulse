@@ -473,3 +473,45 @@ public sealed class ConditionBuilderTests : IDisposable
         Assert.Contains($"new1 → will be 1{mod} – HP is below % (HP Percent = 70)   [new]", used);
     }
 }
+
+/// <summary>What the builder shows for groups and conditions (UI polish step 8; display only).</summary>
+public class ConditionBuilderDisplayTests
+{
+    [Fact]
+    public void Groups_show_an_and_or_pill_and_say_when_they_are_brackets()
+    {
+        var root = new ConditionGroupItem { Op = ConditionOp.And };
+        var inner = new ConditionGroupItem { Op = ConditionOp.Or };
+        root.Add(inner);
+
+        Assert.Equal("AND", root.OpText);
+        Assert.False(root.IsOr);
+        Assert.Equal("all of these", root.Hint);
+        Assert.Equal("OR", inner.OpText);
+        Assert.True(inner.IsOr);
+        Assert.Contains("brackets", inner.Hint);
+
+        var changed = new List<string?>();
+        inner.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        inner.Op = ConditionOp.And;
+        Assert.Contains(nameof(ConditionGroupItem.OpText), changed);
+        Assert.Contains(nameof(ConditionGroupItem.IsOr), changed);
+        Assert.Contains(nameof(ConditionGroupItem.Hint), changed);
+    }
+
+    [Fact]
+    public void Conditions_are_labelled_with_where_they_come_from()
+    {
+        Assert.Equal("New", new ConditionInfo(1, ConditionOrigin.New, "new1 – x", "new").OriginLabel);
+        Assert.Equal("This mod", new ConditionInfo(1, ConditionOrigin.ThisMod, "x", "this mod").OriginLabel);
+        Assert.Equal("Built-in", new ConditionInfo(1, ConditionOrigin.BuiltIn, "x", "built-in").OriginLabel);
+        Assert.Equal("Patches DB", new ConditionInfo(1, ConditionOrigin.PatchesDb, "x", "patches DB").OriginLabel);
+        Assert.Equal("Missing", new ConditionInfo(1, ConditionOrigin.Missing, "⚠ x", "missing").OriginLabel);
+
+        // A built-in changed by the patches DB keeps its warning, shown under the words.
+        var changed = new ConditionInfo(1, ConditionOrigin.BuiltIn, "x", "⚠ built-in, changed by the patches DB – the game's is: y");
+        Assert.StartsWith("⚠ built-in, changed", changed.Warning);
+        Assert.True(changed.IsWarning);
+        Assert.Equal("", new ConditionInfo(1, ConditionOrigin.BuiltIn, "x", "built-in").Warning);
+    }
+}

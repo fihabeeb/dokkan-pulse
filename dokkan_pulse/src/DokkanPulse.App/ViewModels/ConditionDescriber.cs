@@ -14,6 +14,19 @@ public sealed record ConditionInfo(long Id, ConditionOrigin Origin, string Text,
     public bool IsWarning => Origin == ConditionOrigin.Missing || Tag.StartsWith('⚠');
     public string Display => Tag.Length == 0 ? Text : $"{Text}   [{Tag}]";
     public override string ToString() => Display;
+
+    /// <summary>The small origin tag in the builder: New / This mod / Built-in / Patches DB / Missing.</summary>
+    public string OriginLabel => Origin switch
+    {
+        ConditionOrigin.New => "New",
+        ConditionOrigin.ThisMod => "This mod",
+        ConditionOrigin.BuiltIn => "Built-in",
+        ConditionOrigin.PatchesDb => "Patches DB",
+        _ => "Missing",
+    };
+
+    /// <summary>Extra warning carried in the tag (e.g. a built-in changed by the patches DB); "" if none.</summary>
+    public string Warning => Origin != ConditionOrigin.Missing && Tag.StartsWith('⚠') ? Tag : "";
 }
 
 /// <summary>

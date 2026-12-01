@@ -1,0 +1,31 @@
+<!--
+    Small status toast: green for success, red for errors. A success message fades after a few
+    seconds and is then cleared (Message is two-way); errors stay until dismissed (✕) or replaced.
+-->
+<UserControl x:Class="DokkanPulse.App.Controls.StatusToast"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed">
+    <Border x:Name="Bar" CornerRadius="4" BorderThickness="1" Padding="12,4,4,4">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource SuccessBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource SuccessBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsError, ElementName=Root}" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource ErrorBackgroundBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}" />
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource ErrorBrush}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="✕" Click="Dismiss_Click" ToolTip="Dismiss" AutomationProperties.Name="Dismiss"
+                    MinWidth="0" MinHeight="0" Padding="4,0" Margin="8,0,0,0" Background="Transparent" BorderThickness="0"
+                    Foreground="{Binding (TextElement.Foreground), ElementName=Bar}" />
+            <TextBlock x:Name="ToastText" Text="{Binding Message, ElementName=Root}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+    </Border>
+</UserControl>

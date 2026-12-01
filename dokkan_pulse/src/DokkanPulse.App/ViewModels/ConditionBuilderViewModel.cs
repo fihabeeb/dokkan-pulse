@@ -23,8 +23,21 @@ public abstract partial class ConditionTreeItem : ObservableObject
 public sealed partial class ConditionGroupItem : ConditionTreeItem
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Label))]
+    [NotifyPropertyChangedFor(nameof(Label), nameof(OpText), nameof(Hint), nameof(IsOr))]
     public partial ConditionOp Op { get; set; }
+
+    /// <summary>For the tree's coloured pill.</summary>
+    public string OpText => Op == ConditionOp.And ? "AND" : "OR";
+    public bool IsOr => Op != ConditionOp.And;
+
+    /// <summary>Plain words beside the pill; brackets say so.</summary>
+    public string Hint => (IsRoot, Op) switch
+    {
+        (true, ConditionOp.And) => "all of these",
+        (true, _) => "any of these",
+        (false, ConditionOp.And) => "( all of these, in brackets )",
+        _ => "( any of these, in brackets )",
+    };
 
     public ObservableCollection<ConditionTreeItem> Children { get; } = [];
     public bool IsRoot => Parent == null;

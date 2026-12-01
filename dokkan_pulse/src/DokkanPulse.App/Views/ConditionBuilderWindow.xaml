@@ -16,15 +16,55 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
-        <!-- One condition: grey tag; warnings red -->
+        <!-- One condition: small origin tag (New / This mod / Built-in …), its words, and any warning under it -->
         <DataTemplate x:Key="InfoTemplate" DataType="{x:Type vm:ConditionInfo}">
-            <TextBlock x:Name="T" Text="{Binding Display}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Display}" />
+            <Grid ToolTip="{Binding Display}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="Origin" MinWidth="64" Margin="{StaticResource Right8}" Padding="6,0" CornerRadius="4" BorderThickness="1"
+                        VerticalAlignment="Top" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                    <TextBlock x:Name="OriginText" Text="{Binding OriginLabel}" FontSize="{StaticResource CaptionSize}" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource MutedTextBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1">
+                    <TextBlock x:Name="T" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource ErrorBrush}" FontSize="{StaticResource CaptionSize}"
+                               TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding Warning, Converter={StaticResource EmptyToCollapsed}}" />
+                </StackPanel>
+            </Grid>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Origin}" Value="New">
+                    <Setter TargetName="Origin" Property="Background" Value="{DynamicResource TagBackgroundBrush}" />
+                    <Setter TargetName="Origin" Property="BorderBrush" Value="{DynamicResource TagBorderBrush}" />
+                    <Setter TargetName="OriginText" Property="Foreground" Value="{DynamicResource TagTextBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Origin}" Value="ThisMod">
+                    <Setter TargetName="Origin" Property="Background" Value="{DynamicResource SuccessBackgroundBrush}" />
+                    <Setter TargetName="Origin" Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />
+                    <Setter TargetName="OriginText" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Origin}" Value="Missing">
+                    <Setter TargetName="Origin" Property="Background" Value="{DynamicResource ErrorBackgroundBrush}" />
+                    <Setter TargetName="Origin" Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}" />
+                    <Setter TargetName="OriginText" Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsWarning}" Value="True">
                     <Setter TargetName="T" Property="Foreground" Value="{DynamicResource ErrorBrush}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+        <!-- Small copy button beside a preview line -->
+        <Style x:Key="CopyButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Content" Value="Copy" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Margin" Value="{StaticResource Left8}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="FontSize" Value="{StaticResource CaptionSize}" />
+        </Style>
     </Window.Resources>
 
     <DockPanel Margin="{StaticResource Pad12}">
@@ -33,34 +73,46 @@
             <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
             <Button DockPanel.Dock="Right" Content="Use these conditions" Command="{Binding OkCommand}"
                     Style="{StaticResource PrimaryButton}" />
-            <TextBlock x:Name="MessageText" Text="{Binding Message}" VerticalAlignment="Center" Style="{StaticResource StatusMessage}" />
+            <c:StatusToast Message="{Binding Message}" IsError="{Binding MessageIsError}" />
         </DockPanel>
 
-        <!-- ============ Preview ============ -->
+        <!-- ============ Preview: monospace, each line with a copy button ============ -->
         <Border DockPanel.Dock="Bottom" Margin="{StaticResource Above12}" Padding="{StaticResource PadCard}" Style="{StaticResource Card}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <TextBlock Text="In the form:" Style="{StaticResource SubHeading}" Margin="{StaticResource Right12}" />
-                <TextBox Grid.Column="1" Style="{StaticResource Mono}" Text="{Binding Expression, Mode=OneWay}" />
-                <TextBlock Grid.Row="1" Text="source:" Style="{StaticResource SubHeading}" Margin="{StaticResource Right12}" />
-                <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Mono}" Text="{Binding SourcePreview, Mode=OneWay}" />
-                <TextBlock Grid.Row="2" Text="compiled:" Style="{StaticResource SubHeading}" Margin="{StaticResource Right12}" />
-                <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Mono}" Text="{Binding CompiledPreview, Mode=OneWay}" />
-                <TextBlock Grid.Row="3" Text="Saved as:" Style="{StaticResource SubHeading}" Margin="{StaticResource Right12}" />
-                <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource Mono}" Text="{Binding SavedAsPreview, Mode=OneWay}" />
-                <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Text="{Binding PreviewProblem}" Style="{StaticResource ErrorText}"
-                           Visibility="{Binding PreviewProblem, Converter={StaticResource EmptyToCollapsed}}" />
-            </Grid>
+            <StackPanel>
+                <TextBlock Text="Preview" Style="{StaticResource SectionTitle}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="In the form" Style="{StaticResource SubHeading}" Margin="{StaticResource Right12}" />
+                    <TextBox Grid.Column="1" Style="{StaticResource Mono}" Text="{Binding Expression, Mode=OneWay}" />
+                    <Button Grid.Column="2" Style="{StaticResource CopyButton}" Tag="{Binding Expression}" Click="Copy_Click"
+                            ToolTip="Copy what goes in the form's conditions box" />
+                    <TextBlock Grid.Row="1" Text="source" Style="{StaticResource SubHeading}" Margin="{StaticResource Right12}" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Mono}" Text="{Binding SourcePreview, Mode=OneWay}" />
+                    <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource CopyButton}" Tag="{Binding SourcePreview}" Click="Copy_Click"
+                            ToolTip="Copy the source" />
+                    <TextBlock Grid.Row="2" Text="compiled" Style="{StaticResource SubHeading}" Margin="{StaticResource Right12}" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Mono}" Text="{Binding CompiledPreview, Mode=OneWay}" />
+                    <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource CopyButton}" Tag="{Binding CompiledPreview}" Click="Copy_Click"
+                            ToolTip="Copy the compiled list" />
+                    <TextBlock Grid.Row="3" Text="Saved as" Style="{StaticResource SubHeading}" Margin="{StaticResource Right12}" />
+                    <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource Mono}" Text="{Binding SavedAsPreview, Mode=OneWay}" />
+                    <Button Grid.Row="3" Grid.Column="2" Style="{StaticResource CopyButton}" Tag="{Binding SavedAsPreview}" Click="Copy_Click"
+                            ToolTip="Copy the causality_conditions column value" />
+                    <TextBlock Grid.Row="4" Grid.ColumnSpan="3" Text="{Binding PreviewProblem}" Style="{StaticResource ErrorText}"
+                               Visibility="{Binding PreviewProblem, Converter={StaticResource EmptyToCollapsed}}" />
+                </Grid>
+            </StackPanel>
         </Border>
 
         <Grid>
@@ -81,9 +133,9 @@
                 <!-- tree mode -->
                 <DockPanel Visibility="{Binding IsTextMode, Converter={StaticResource InverseBoolToVisibility}}">
                     <WrapPanel DockPanel.Dock="Top" Margin="{StaticResource Below8}">
-                        <Button Content="AND" Command="{Binding SetAndCommand}"
+                        <Button Content="AND" Command="{Binding SetAndCommand}" Foreground="{DynamicResource AndPillTextBrush}" FontWeight="SemiBold"
                                 ToolTip="The selected group (or the group of the selected condition) needs ALL of its conditions" />
-                        <Button Content="OR" Command="{Binding SetOrCommand}"
+                        <Button Content="OR" Command="{Binding SetOrCommand}" Foreground="{DynamicResource OrPillTextBrush}" FontWeight="SemiBold"
                                 ToolTip="The selected group (or the group of the selected condition) needs ANY of its conditions" />
                         <Button Content="Add brackets" Command="{Binding AddBracketsCommand}"
                                 ToolTip="A bracketed group using the other operator; conditions you add next go inside it" />
@@ -103,7 +155,20 @@
                         </TreeView.ItemContainerStyle>
                         <TreeView.Resources>
                             <HierarchicalDataTemplate DataType="{x:Type vm:ConditionGroupItem}" ItemsSource="{Binding Children}">
-                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Foreground="{DynamicResource OperatorTextBrush}" />
+                                <StackPanel Orientation="Horizontal" ToolTip="{Binding Label}">
+                                    <Border x:Name="Pill" CornerRadius="8" Padding="8,0" Margin="{StaticResource Right8}"
+                                            Background="{DynamicResource AndPillBrush}">
+                                        <TextBlock x:Name="PillText" Text="{Binding OpText}" FontWeight="SemiBold" FontSize="{StaticResource CaptionSize}"
+                                                   Foreground="{DynamicResource AndPillTextBrush}" />
+                                    </Border>
+                                    <TextBlock Text="{Binding Hint}" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <HierarchicalDataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsOr}" Value="True">
+                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource OrPillBrush}" />
+                                        <Setter TargetName="PillText" Property="Foreground" Value="{DynamicResource OrPillTextBrush}" />
+                                    </DataTrigger>
+                                </HierarchicalDataTemplate.Triggers>
                             </HierarchicalDataTemplate>
                             <DataTemplate DataType="{x:Type vm:ConditionLeafItem}">
                                 <ContentPresenter Content="{Binding Info}" ContentTemplate="{StaticResource InfoTemplate}" />

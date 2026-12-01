@@ -79,6 +79,11 @@
         <SolidColorBrush x:Key="WarningBrush" Color="#B45309" />
         <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFF7ED" />
         <!-- Tables: alternating rows, the row being edited, the efficacy tag -->
+        <!-- Condition builder: AND / OR pills -->
+        <SolidColorBrush x:Key="AndPillBrush" Color="#DBEAFE" />
+        <SolidColorBrush x:Key="AndPillTextBrush" Color="#1E40AF" />
+        <SolidColorBrush x:Key="OrPillBrush" Color="#F3E8FF" />
+        <SolidColorBrush x:Key="OrPillTextBrush" Color="#6B21A8" />
         <!-- Dropdown list items: hover and the highlighted (selected) item -->
         <SolidColorBrush x:Key="HoverItemBrush" Color="#0F000000" />
         <SolidColorBrush x:Key="SelectedItemBrush" Color="#24EA580C" />
@@ -130,6 +135,10 @@
         <SolidColorBrush x:Key="ErrorBorderBrush" Color="#7F1D1D" />
         <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
         <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#3A2812" />
+        <SolidColorBrush x:Key="AndPillBrush" Color="#1E3A8A" />
+        <SolidColorBrush x:Key="AndPillTextBrush" Color="#BFDBFE" />
+        <SolidColorBrush x:Key="OrPillBrush" Color="#581C87" />
+        <SolidColorBrush x:Key="OrPillTextBrush" Color="#E9D5FF" />
         <SolidColorBrush x:Key="HoverItemBrush" Color="#14FFFFFF" />
         <SolidColorBrush x:Key="SelectedItemBrush" Color="#38FB923C" />
         <SolidColorBrush x:Key="AltRowBrush" Color="#0DFFFFFF" />
