@@ -711,6 +711,25 @@ public sealed partial class ModEditorViewModel : ObservableObject
             UpdateDetails();
     }
 
+    /// <summary>
+    /// After codes were edited on the Codes screen: names in the table, value labels and the details
+    /// panel use the new text. The form and any unsaved edits stay as they are.
+    /// </summary>
+    public void RefreshCodes()
+    {
+        foreach (var name in new[]
+                 {
+                     nameof(ExecTimings), nameof(Efficacies), nameof(Targets), nameof(CalcOptions),
+                     nameof(EffValue1Label), nameof(EffValue2Label), nameof(EffValue3Label), nameof(EfficacyValuesLabel),
+                     nameof(EffValue1Options), nameof(EffValue2Options), nameof(EffValue3Options),
+                     nameof(EffValue1Used), nameof(EffValue2Used), nameof(EffValue3Used), nameof(EfficacyValuesUsed),
+                     nameof(ConditionsPreview),
+                 })
+            OnPropertyChanged(name);
+        LoadRows();
+        UpdateDetails();
+    }
+
     private void UpdateDetails()
     {
         var (title, sections) = _focused switch

@@ -1,0 +1,131 @@
+<UserControl x:Class="DokkanPulse.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:DokkanPulse.App.Controls">
+    <UserControl.Resources>
+        <!-- A path row: label, full path (selectable), how it's saved, and a button -->
+        <Style x:Key="PathBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="Height" Value="{StaticResource FieldHeight}" />
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{StaticResource Pad16}" MaxWidth="980" HorizontalAlignment="Left">
+            <DockPanel Margin="{StaticResource Below12}">
+                <Button Content="← Back" Command="{Binding BackCommand}" Margin="{StaticResource Right12}" VerticalAlignment="Center" />
+                <TextBlock Text="Settings" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                <c:StatusToast Message="{Binding Message}" IsError="{Binding MessageIsError}" Margin="{StaticResource Left16}" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="{StaticResource Below12}">
+                <Run Text="Saved in" /> <Run Text="{Binding SettingsFile, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" /><Run Text=". Paths inside the Dokkan Pulse folder are saved relative to it, so the folder can be moved." />
+            </TextBlock>
+
+            <!-- ============ Databases and codes ============ -->
+            <Border Style="{StaticResource Card}" Padding="{StaticResource Pad16}" Margin="{StaticResource Below12}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource FormLabelWidth}" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.ColumnSpan="3" Text="Databases and codes" Style="{StaticResource SectionTitle}" Margin="{StaticResource Below8}" />
+
+                    <TextBlock Grid.Row="1" Text="Patches DB" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,4,0,0" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="{StaticResource Below12}">
+                        <TextBox Style="{StaticResource PathBox}" Text="{Binding PatchDbPath, Mode=OneWay}" AutomationProperties.Name="Patches DB path" />
+                        <TextBlock Text="{Binding PatchDbNote}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}" />
+                    </StackPanel>
+                    <Button Grid.Row="1" Grid.Column="2" Content="Open…" Command="{Binding OpenPatchDbCommand}" VerticalAlignment="Top"
+                            Margin="{StaticResource Left8}" MinWidth="96" ToolTip="Open another patches DB (the one the app writes to)" />
+
+                    <TextBlock Grid.Row="2" Text="Game DB (read-only)" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,4,0,0" />
+                    <StackPanel Grid.Row="2" Grid.Column="1" Margin="{StaticResource Below12}">
+                        <TextBox Style="{StaticResource PathBox}" Text="{Binding GameDbPath, Mode=OneWay}" AutomationProperties.Name="Game DB path" />
+                        <TextBlock Text="{Binding GameDbNote}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}" />
+                    </StackPanel>
+                    <Button Grid.Row="2" Grid.Column="2" Content="Choose…" Command="{Binding ChooseGameDbCommand}" VerticalAlignment="Top"
+                            Margin="{StaticResource Left8}" MinWidth="96" ToolTip="Choose the game DB (always opened read-only)" />
+
+                    <TextBlock Grid.Row="3" Text="Codes folder" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,4,0,0" />
+                    <StackPanel Grid.Row="3" Grid.Column="1">
+                        <TextBox Style="{StaticResource PathBox}" Text="{Binding CodesFolder, Mode=OneWay}" AutomationProperties.Name="Codes folder path" />
+                        <TextBlock Text="{Binding CodesFolderNote}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}" />
+                    </StackPanel>
+                    <Button Grid.Row="3" Grid.Column="2" Content="Choose…" Command="{Binding ChooseCodesFolderCommand}" VerticalAlignment="Top"
+                            Margin="{StaticResource Left8}" MinWidth="96" ToolTip="The folder with the codes .txt files" />
+                </Grid>
+            </Border>
+
+            <!-- ============ Backups ============ -->
+            <Border Style="{StaticResource Card}" Padding="{StaticResource Pad16}" Margin="{StaticResource Below12}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource FormLabelWidth}" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.ColumnSpan="3" Text="Backups" Style="{StaticResource SectionTitle}" Margin="{StaticResource Below4}" />
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="{StaticResource Below8}"
+                               Text="Before every write the patches DB is copied to the backups folder; the oldest backups beyond this number are deleted." />
+
+                    <TextBlock Grid.Row="2" Text="Backups to keep" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,4,0,0" />
+                    <StackPanel Grid.Row="2" Grid.Column="1">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox Width="90" Height="{StaticResource FieldHeight}" Text="{Binding BackupCountText, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="Backups to keep" ToolTip="1 to 1000">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding SaveBackupCountCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <Button Content="Save" Command="{Binding SaveBackupCountCommand}" Margin="{StaticResource Left8}" />
+                        </StackPanel>
+                        <TextBox Style="{StaticResource PathBox}" Text="{Binding BackupsFolder, Mode=OneWay}" Margin="{StaticResource Above8}"
+                                 AutomationProperties.Name="Backups folder path" />
+                        <TextBlock Text="{Binding BackupsFolderNote}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}" />
+                    </StackPanel>
+                    <Button Grid.Row="2" Grid.Column="2" Command="{Binding OpenBackupsFolderCommand}" VerticalAlignment="Top"
+                            Margin="{StaticResource Left8}" ToolTip="Open the backups folder in Explorer">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE838;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="{StaticResource Right8}" />
+                            <TextBlock Text="Open backups folder" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- ============ Appearance ============ -->
+            <Border Style="{StaticResource Card}" Padding="{StaticResource Pad16}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource FormLabelWidth}" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.ColumnSpan="2" Text="Appearance" Style="{StaticResource SectionTitle}" Margin="{StaticResource Below8}" />
+                    <TextBlock Grid.Row="1" Text="Theme" Style="{StaticResource FieldLabel}" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                        <RadioButton Content="Follow Windows" GroupName="Theme" MinWidth="0" IsChecked="{Binding IsThemeSystem}" Margin="{StaticResource Right16}" />
+                        <RadioButton Content="Light" GroupName="Theme" MinWidth="0" IsChecked="{Binding IsThemeLight}" Margin="{StaticResource Right16}" />
+                        <RadioButton Content="Dark" GroupName="Theme" MinWidth="0" IsChecked="{Binding IsThemeDark}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

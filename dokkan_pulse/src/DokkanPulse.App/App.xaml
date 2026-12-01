@@ -17,6 +17,7 @@
             <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
             <local:UsedToOpacityConverter x:Key="UsedToOpacity" />
             <local:AllEqualConverter x:Key="AllEqual" />
+            <local:InverseBoolConverter x:Key="InverseBool" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -78,6 +78,12 @@ public sealed partial record CodeEntry
     public bool IsObsolete =>
         ObsoleteRegex().IsMatch(Notes) || ObsoleteRegex().IsMatch(Description) || ObsoleteRegex().IsMatch(Name);
 
+    /// <summary>Same text in every field the file stores (Values compared by content).</summary>
+    public bool SameContent(CodeEntry? other) =>
+        other is not null && Kind == other.Kind && Id == other.Id && Name == other.Name &&
+        Description == other.Description && Notes == other.Notes && Identifier == other.Identifier &&
+        Values.Select(v => (v.Column, v.Text)).SequenceEqual(other.Values.Select(v => (v.Column, v.Text)));
+
     public ValueField? Value(string column) =>
         Values.FirstOrDefault(v => string.Equals(v.Column, column, StringComparison.OrdinalIgnoreCase));
 

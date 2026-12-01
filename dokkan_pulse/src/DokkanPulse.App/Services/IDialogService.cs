@@ -12,6 +12,12 @@ public interface IDialogService
     void Error(string message);
     string? PickFile(string title, string filter, string? startPath);
 
+    /// <summary>Picks a folder; null when cancelled.</summary>
+    string? PickFolder(string title, string? startFolder);
+
+    /// <summary>Opens a folder in Explorer.</summary>
+    void OpenFolder(string folder);
+
     /// <summary>Shows the condition builder; true when its conditions should be used.</summary>
     bool ShowConditionBuilder(ConditionBuilderViewModel builder);
 
@@ -41,6 +47,16 @@ public sealed class WpfDialogService : IDialogService
         }
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
+
+    public string? PickFolder(string title, string? startFolder)
+    {
+        var dialog = new OpenFolderDialog { Title = title };
+        if (!string.IsNullOrEmpty(startFolder) && System.IO.Directory.Exists(startFolder)) dialog.InitialDirectory = startFolder;
+        return dialog.ShowDialog() == true ? dialog.FolderName : null;
+    }
+
+    public void OpenFolder(string folder) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
 
     public string? AskText(string title, string prompt, string initial)
     {

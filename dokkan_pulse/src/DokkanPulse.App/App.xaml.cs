@@ -79,6 +79,14 @@ public sealed class AllEqualConverter : IMultiValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>True ↔ false (e.g. read-only unless it's a new code).</summary>
+public sealed class InverseBoolConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
+}
+
 /// <summary>Visible for false, collapsed for true.</summary>
 public sealed class InverseBoolToVisibilityConverter : IValueConverter
 {

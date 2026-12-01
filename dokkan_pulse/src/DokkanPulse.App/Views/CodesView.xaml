@@ -1,0 +1,176 @@
+<UserControl x:Class="DokkanPulse.App.Views.CodesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:DokkanPulse.App.Controls">
+    <DockPanel Margin="{StaticResource Pad16}">
+        <!-- ============ Title ============ -->
+        <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Below12}">
+            <Button Content="← Back" Command="{Binding BackCommand}" Margin="{StaticResource Right12}" VerticalAlignment="Center" />
+            <TextBlock Text="Codes" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding FilePath}" Style="{StaticResource MonoCaption}" VerticalAlignment="Center" Margin="{StaticResource Left16}"
+                       TextTrimming="CharacterEllipsis" ToolTip="{Binding FilePath}" />
+        </DockPanel>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="210" />
+                <ColumnDefinition Width="5*" />
+                <ColumnDefinition Width="6*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ============ Which list ============ -->
+            <ListBox x:Name="ListPicker" ItemsSource="{Binding Lists}" SelectionChanged="ListPicker_SelectionChanged"
+                     Margin="{StaticResource Right12}" VerticalAlignment="Top" AutomationProperties.Name="Code lists">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,2">
+                            <TextBlock Text="{Binding Title}" />
+                            <TextBlock Text="{Binding FileName}" Style="{StaticResource Caption}" TextWrapping="NoWrap" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- ============ Battle params: view only ============ -->
+            <DockPanel Grid.Column="1" Grid.ColumnSpan="2" Visibility="{Binding IsBattleParams, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" Margin="{StaticResource Below8}" TextWrapping="Wrap"
+                           Text="View only – battle params are shown in the details panel for the efficacy types that use them. Edit this file in a text editor if needed." />
+                <TextBox Text="{Binding BattleParamsText, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource MonoFont}"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"
+                         AutomationProperties.Name="Battle params" />
+            </DockPanel>
+
+            <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ListProblem}" Style="{StaticResource ErrorText}"
+                       Visibility="{Binding ListProblem, Converter={StaticResource EmptyToCollapsed}}" />
+
+            <!-- ============ Codes + search ============ -->
+            <DockPanel Grid.Column="1" Margin="{StaticResource Right12}" Visibility="{Binding IsCodeList, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Below8}">
+                    <Button DockPanel.Dock="Right" Content="+  New code…" Command="{Binding NewCodeCommand}" Margin="{StaticResource Left8}"
+                            ToolTip="Add a code that isn't in the file yet (e.g. a new target type)" />
+                    <Grid>
+                        <TextBox Height="{StaticResource FieldHeight}" Padding="26,2,4,2" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Search codes" ToolTip="ID, name, description, notes or value labels" />
+                        <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Margin="9,0,0,0"
+                                   VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"
+                                   Foreground="{DynamicResource MutedTextBrush}" />
+                    </Grid>
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding CountText}" Style="{StaticResource Caption}" Margin="{StaticResource Below4}" />
+                <ListBox x:Name="CodeItems" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedEntry}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True"
+                         AutomationProperties.Name="Codes">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ToolTip="{Binding Summary}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border MinWidth="40" Padding="6,0" Margin="{StaticResource Right8}" CornerRadius="4" VerticalAlignment="Top"
+                                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                    <TextBlock Text="{Binding Id}" FontFamily="{StaticResource MonoFont}" FontSize="{StaticResource CaptionSize}"
+                                               HorizontalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" />
+                                </Border>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock x:Name="N" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="S" Text="{Binding Summary}" Style="{StaticResource Caption}" TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"
+                                               Visibility="{Binding Summary, Converter={StaticResource EmptyToCollapsed}}" />
+                                </StackPanel>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsObsolete}" Value="True">
+                                    <Setter TargetName="N" Property="FontStyle" Value="Italic" />
+                                    <Setter TargetName="N" Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+                                    <Setter TargetName="S" Property="FontStyle" Value="Italic" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsSynthetic}" Value="True">
+                                    <Setter TargetName="N" Property="FontStyle" Value="Italic" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <!-- ============ Edit the selected code ============ -->
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="{StaticResource Pad16}" VerticalAlignment="Top"
+                    Visibility="{Binding IsCodeList, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <DockPanel Margin="{StaticResource Below8}">
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" VerticalAlignment="Center"
+                                Visibility="{Binding FormIsObsolete, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="obsolete" FontStyle="Italic" Foreground="{DynamicResource MutedTextBrush}" />
+                        </Border>
+                        <TextBlock Text="{Binding FormTitle}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="{StaticResource Below8}"
+                               Visibility="{Binding IsSynthetic, Converter={StaticResource BoolToVisibility}}"
+                               Text="This code isn't in the file; the app adds it because the game uses it. It can't be edited here." />
+
+                    <Grid IsEnabled="{Binding IsSynthetic, Converter={StaticResource InverseBool}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.ColumnSpan="2">
+                            <HeaderedContentControl Style="{StaticResource FormField}" Header="ID" Tag="id">
+                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding IdText, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsNew, Converter={StaticResource InverseBool}}" Width="120" HorizontalAlignment="Left"
+                                         AutomationProperties.Name="Code ID" ToolTip="Only a new code's ID can be typed" />
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource FormField}" Header="Internal name" Tag="identifier"
+                                                    Visibility="{Binding HasIdentifier, Converter={StaticResource BoolToVisibility}}">
+                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding Identifier, UpdateSourceTrigger=PropertyChanged}"
+                                         FontFamily="{StaticResource MonoFont}" AutomationProperties.Name="Internal name" />
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding NameLabel}" Tag="name">
+                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Code name" />
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding DescriptionLabel}" Tag="description"
+                                                    Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}">
+                                <TextBox MinHeight="{StaticResource FieldHeight}" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                         TextWrapping="Wrap" AutomationProperties.Name="Code description" />
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding NotesLabel}" Tag="notes"
+                                                    Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}">
+                                <TextBox MinHeight="{StaticResource FieldHeight}" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
+                                         TextWrapping="Wrap" AutomationProperties.Name="Code notes" />
+                            </HeaderedContentControl>
+
+                            <TextBlock Text="What each value means" Style="{StaticResource SubHeading}" Margin="{StaticResource Above8}"
+                                       Visibility="{Binding HasValueFields, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Style="{StaticResource Caption}" Margin="{StaticResource Below4}"
+                                       Visibility="{Binding HasValueFields, Converter={StaticResource BoolToVisibility}}"
+                                       Text="Blank, 0 or - = not used. Options like &quot;Type (0 = AGL, 1 = TEQ)&quot; become a pick list in the form." />
+                            <ItemsControl ItemsSource="{Binding ValueFields}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding Column}" Tag="{Binding Column}">
+                                            <TextBox MinHeight="{StaticResource FieldHeight}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                                     TextWrapping="Wrap" AutomationProperties.Name="{Binding Column}" />
+                                        </HeaderedContentControl>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+
+                    <DockPanel Margin="{StaticResource Above12}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}"
+                                    ToolTip="Write this code to its .txt file (only its own line changes)" />
+                            <Button Content="Revert" Command="{Binding RevertCommand}" Margin="{StaticResource Left8}"
+                                    ToolTip="Put the form back to what's saved" />
+                            <Button Content="Mark obsolete" Command="{Binding MarkObsoleteCommand}" Margin="{StaticResource Left8}"
+                                    ToolTip="Adds &quot;Obsolete&quot; to the text so the dropdowns grey it out; click Save to write it" />
+                        </StackPanel>
+                        <c:StatusToast Message="{Binding Message}" IsError="{Binding MessageIsError}" Margin="{StaticResource Left12}" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

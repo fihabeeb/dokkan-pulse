@@ -66,7 +66,25 @@ public sealed class CodeList
             entries.Add(TargetNone);
 
         _entries = entries.OrderBy(e => e.Id).ToList();
+        Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Raised after the list is (re)read, e.g. after a code was saved, so dropdowns can refresh.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>The ID after the highest code in the file (0 when empty), as a suggestion for a new code.</summary>
+    public long NextFreeId() => _entries.Where(e => !e.IsSynthetic).Select(e => e.Id + 1).DefaultIfEmpty(0).Max();
+
+    /// <summary>
+    /// The field a kind keeps its free text in, where "Obsolete" marks a code as obsolete:
+    /// notes (exec timing, target, efficacy), description (calc options) or the name (causality).
+    /// </summary>
+    public static string ObsoleteField(CodeKind kind) => kind switch
+    {
+        CodeKind.CalcOption => nameof(CodeEntry.Description),
+        CodeKind.Causality => nameof(CodeEntry.Name),
+        _ => nameof(CodeEntry.Notes),
+    };
 
     /// <summary>
     /// Searches codes for a dropdown. Every word must match the ID, name, description,

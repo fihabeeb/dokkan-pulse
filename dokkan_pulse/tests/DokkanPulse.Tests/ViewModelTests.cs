@@ -13,7 +13,13 @@ public sealed class FakeDialogs : IDialogService
 
     public bool Confirm(string message, string title) { Confirms.Add(message); return ConfirmAnswer; }
     public void Error(string message) => Errors.Add(message);
-    public string? PickFile(string title, string filter, string? startPath) => null;
+    /// <summary>Answer to the next file / folder picker (null = Cancel); used once.</summary>
+    public string? NextPick { get; set; }
+    public List<string> OpenedFolders { get; } = [];
+
+    public string? PickFile(string title, string filter, string? startPath) { var p = NextPick; NextPick = null; return p; }
+    public string? PickFolder(string title, string? startFolder) { var p = NextPick; NextPick = null; return p; }
+    public void OpenFolder(string folder) => OpenedFolders.Add(folder);
 
     /// <summary>What the "user" does in the condition builder; returns true for "Use these conditions".</summary>
     public Func<ConditionBuilderViewModel, bool>? OnConditionBuilder { get; set; }

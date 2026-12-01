@@ -131,19 +131,21 @@ public sealed class ThemeSettingServiceTests(GameDbFixture game) : IDisposable
     {
         var services = Services();
         var main = new MainViewModel(services, new FakeDialogs());
-        Assert.True(main.IsThemeSystem);
+        main.ShowSettingsCommand.Execute(null);
+        var settings = Assert.IsType<SettingsViewModel>(main.CurrentPage);
+        Assert.True(settings.IsThemeSystem);
 
         var applied = new List<string>();
         services.ThemeChanged += applied.Add;
-        main.SetThemeCommand.Execute("dark");
+        settings.IsThemeDark = true;                         // the Dark radio button
 
         Assert.Equal(["dark"], applied);
-        Assert.True(main.IsThemeDark);
-        Assert.False(main.IsThemeSystem);
+        Assert.True(settings.IsThemeDark);
+        Assert.False(settings.IsThemeSystem);
         Assert.Contains("\"theme\": \"dark\"", File.ReadAllText(_tmp.Combine("sandbox", "settings.json")));
 
         // the same choice again changes nothing; it's remembered on the next start
-        main.SetThemeCommand.Execute("dark");
+        settings.IsThemeDark = true;
         Assert.Single(applied);
         Assert.Equal(Themes.Dark, Services().Theme);
     }

@@ -24,8 +24,16 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>"Dokkan Pulse" on the mods list, "Dokkan Pulse – name (mod ID)" in the mod editor.</summary>
     public string WindowTitle => CurrentPage is ModEditorViewModel editor ? $"Dokkan Pulse – {editor.WindowName}" : "Dokkan Pulse";
 
+    partial void OnCurrentPageChanging(object? oldValue, object? newValue)
+    {
+        // Opening Settings from a mod or the mods list: remember it to come back to.
+        if (newValue is SettingsViewModel && oldValue is not (SettingsViewModel or CodesViewModel)) _returnTo = oldValue;
+    }
+
     partial void OnCurrentPageChanged(object? oldValue, object? newValue)
     {
+        OnPropertyChanged(nameof(IsOnSettings));
+        OnPropertyChanged(nameof(IsOnCodes));
         if (oldValue is ModEditorViewModel oldEditor) oldEditor.PropertyChanged -= Editor_PropertyChanged;
         if (newValue is ModEditorViewModel newEditor) newEditor.PropertyChanged += Editor_PropertyChanged;
         OnPropertyChanged(nameof(WindowTitle));
@@ -36,23 +44,56 @@ public sealed partial class MainViewModel : ObservableObject
         if (e.PropertyName == nameof(ModEditorViewModel.WindowName)) OnPropertyChanged(nameof(WindowTitle));
     }
 
-    // ------------------------------------------------------------------ settings: theme
+    // ------------------------------------------------------------------ Settings and Codes screens
 
-    /// <summary>"system" (follow Windows), "light" or "dark".</summary>
-    public string Theme => Services.Theme;
-    public bool IsThemeSystem => Theme == DokkanPulse.Core.Themes.System;
-    public bool IsThemeLight => Theme == DokkanPulse.Core.Themes.Light;
-    public bool IsThemeDark => Theme == DokkanPulse.Core.Themes.Dark;
+    /// <summary>The page to go back to from Settings / Codes (kept as it was, e.g. a mod with unsaved edits).</summary>
+    private object? _returnTo;
 
-    /// <summary>Saves the choice in settings.json; the app recolours straight away.</summary>
+    public bool IsOnSettings => CurrentPage is SettingsViewModel;
+    public bool IsOnCodes => CurrentPage is CodesViewModel;
+
     [RelayCommand]
-    private void SetTheme(string theme)
+    private void ShowSettings()
     {
-        Services.SetTheme(theme);
-        OnPropertyChanged(nameof(Theme));
-        OnPropertyChanged(nameof(IsThemeSystem));
-        OnPropertyChanged(nameof(IsThemeLight));
-        OnPropertyChanged(nameof(IsThemeDark));
+        if (CurrentPage is SettingsViewModel) return;
+        if (CurrentPage is not CodesViewModel codes || LeaveCodes(codes))
+            CurrentPage = new SettingsViewModel(Services, _dialogs, Reloaded, GoBack);
+    }
+
+    [RelayCommand]
+    private void ShowCodes()
+    {
+        if (CurrentPage is CodesViewModel) return;
+        if (CurrentPage is not SettingsViewModel) _returnTo = CurrentPage;
+        CurrentPage = new CodesViewModel(Services, _dialogs, GoBack);
+    }
+
+    /// <summary>Leaving the Codes screen: asks about unsaved changes; true = go ahead.</summary>
+    private bool LeaveCodes(CodesViewModel codes)
+    {
+        if (codes.HasUnsavedChanges && !_dialogs.Confirm("This code has unsaved changes. Discard them?", "Unsaved changes")) return false;
+        if (codes.CodesChanged && _returnTo is ModEditorViewModel editor) editor.RefreshCodes();
+        return true;
+    }
+
+    /// <summary>Back from Settings / Codes to the page before (the mods list if there wasn't one, or after a reload).</summary>
+    private void GoBack()
+    {
+        if (CurrentPage is CodesViewModel { CodesChanged: true } && _returnTo is ModEditorViewModel editor) editor.RefreshCodes();
+        var page = _returnTo;
+        _returnTo = null;
+        if (page != null) CurrentPage = page;
+        else ShowModsList();
+    }
+
+    /// <summary>
+    /// After Settings reloaded the DBs or codes: refresh the top bar and error bar. The page we came from
+    /// used the old DB / codes, so going back shows the mods list.
+    /// </summary>
+    private void Reloaded()
+    {
+        RefreshStatus();
+        _returnTo = null;
     }
 
     public string PatchDbPath => Services.PatchDbPath;
@@ -69,7 +110,11 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<string> Problems => Services.Problems;
     public bool HasProblems => Services.Problems.Count > 0;
 
-    public void ShowModsList() => CurrentPage = new ModsListViewModel(Services, _dialogs, OpenMod);
+    public void ShowModsList()
+    {
+        _returnTo = null;
+        CurrentPage = new ModsListViewModel(Services, _dialogs, OpenMod);
+    }
 
     public void OpenMod(long modId)
     {
@@ -104,6 +149,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Refresh()
     {
+        RefreshStatus();
+        ShowModsList();
+    }
+
+    /// <summary>The top bar chips and the error bar.</summary>
+    private void RefreshStatus()
+    {
         OnPropertyChanged(nameof(PatchDbPath));
         OnPropertyChanged(nameof(GameDbPath));
         OnPropertyChanged(nameof(PatchDbFileName));
@@ -114,6 +166,5 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(GameDbStatus));
         OnPropertyChanged(nameof(Problems));
         OnPropertyChanged(nameof(HasProblems));
-        ShowModsList();
     }
 }

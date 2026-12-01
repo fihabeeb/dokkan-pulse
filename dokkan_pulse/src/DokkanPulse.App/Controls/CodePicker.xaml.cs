@@ -17,7 +17,7 @@ namespace DokkanPulse.App.Controls;
 public partial class CodePicker : UserControl
 {
     public static readonly DependencyProperty ListProperty = DependencyProperty.Register(
-        nameof(List), typeof(CodeList), typeof(CodePicker), new PropertyMetadata(null, (d, _) => ((CodePicker)d).ShowSelected()));
+        nameof(List), typeof(CodeList), typeof(CodePicker), new PropertyMetadata(null, (d, e) => ((CodePicker)d).ListChanged(e.OldValue as CodeList, e.NewValue as CodeList)));
 
     public static readonly DependencyProperty SelectedIdProperty = DependencyProperty.Register(
         nameof(SelectedId), typeof(long?), typeof(CodePicker),
@@ -38,8 +38,32 @@ public partial class CodePicker : UserControl
     {
         InitializeComponent();
         Pop.Closed += (_, _) => { if (!Box.IsKeyboardFocusWithin) _typed = false; };
-        Loaded += (_, _) => HookWindow(Window.GetWindow(this));
-        Unloaded += (_, _) => { Close(); HookWindow(null); };
+        Loaded += (_, _) => { HookWindow(Window.GetWindow(this)); Watch(List); };
+        Unloaded += (_, _) => { Close(); HookWindow(null); Watch(null); };
+    }
+
+    // The code list being watched for edits (Codes screen), only while the picker is on screen.
+    private CodeList? _watched;
+
+    private void ListChanged(CodeList? oldList, CodeList? newList)
+    {
+        if (IsLoaded) Watch(newList);
+        ShowSelected();
+    }
+
+    private void Watch(CodeList? list)
+    {
+        if (_watched == list) return;
+        if (_watched != null) _watched.Changed -= List_Changed;
+        _watched = list;
+        if (_watched != null) _watched.Changed += List_Changed;
+    }
+
+    /// <summary>A code was edited or added: show its new name (unless the user is typing in the box).</summary>
+    private void List_Changed(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(() => List_Changed(sender, e)); return; }
+        if (!_typed && !Pop.IsOpen) ShowSelected();
     }
 
     /// <summary>True while the list is showing.</summary>

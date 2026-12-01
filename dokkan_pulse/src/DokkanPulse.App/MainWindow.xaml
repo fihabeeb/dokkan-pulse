@@ -12,27 +12,32 @@
         <DataTemplate DataType="{x:Type vm:ModEditorViewModel}">
             <views:ModEditorView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+            <views:SettingsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CodesViewModel}">
+            <views:CodesView />
+        </DataTemplate>
     </Window.Resources>
 
     <DockPanel>
         <!-- Top bar: app name, then the two databases as chips (dot = opened fine / problem, full path on hover) -->
         <Border DockPanel.Dock="Top" Background="{DynamicResource TopBarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="{StaticResource PadBar}">
             <DockPanel>
-            <!-- Settings: theme (saved in settings.json, applied straight away) -->
-            <Button x:Name="SettingsButton" DockPanel.Dock="Right" Click="SettingsButton_Click" ToolTip="Settings" AutomationProperties.Name="Settings"
-                    Padding="8,4" VerticalAlignment="Center">
+            <!-- Settings and Codes screens (← Back returns to the page you were on) -->
+            <Button DockPanel.Dock="Right" Command="{Binding ShowSettingsCommand}" ToolTip="Settings: databases, codes folder, backups, theme"
+                    AutomationProperties.Name="Settings" Padding="8,4" VerticalAlignment="Center" Margin="{StaticResource Left8}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="{StaticResource Right8}" />
                     <TextBlock Text="Settings" VerticalAlignment="Center" />
                 </StackPanel>
-                <Button.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Theme" IsEnabled="False" />
-                        <MenuItem Header="Follow Windows" Command="{Binding SetThemeCommand}" CommandParameter="system" IsChecked="{Binding IsThemeSystem, Mode=OneWay}" />
-                        <MenuItem Header="Light" Command="{Binding SetThemeCommand}" CommandParameter="light" IsChecked="{Binding IsThemeLight, Mode=OneWay}" />
-                        <MenuItem Header="Dark" Command="{Binding SetThemeCommand}" CommandParameter="dark" IsChecked="{Binding IsThemeDark, Mode=OneWay}" />
-                    </ContextMenu>
-                </Button.ContextMenu>
+            </Button>
+            <Button DockPanel.Dock="Right" Command="{Binding ShowCodesCommand}" ToolTip="Browse and edit the code lists in the codes folder"
+                    AutomationProperties.Name="Codes" Padding="8,4" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="{StaticResource Right8}" />
+                    <TextBlock Text="Codes" VerticalAlignment="Center" />
+                </StackPanel>
             </Button>
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Dokkan Pulse" Style="{StaticResource SectionTitle}" Margin="{StaticResource Right16}" VerticalAlignment="Center" />

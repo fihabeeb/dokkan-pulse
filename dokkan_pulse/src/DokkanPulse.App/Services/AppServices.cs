@@ -78,6 +78,37 @@ public sealed class AppServices
         Reload(reloadGame: true);
     }
 
+    /// <summary>True when the path came from --patch-db / --game-db (used for this run only, not saved).</summary>
+    public bool PatchDbFromCommandLine => _options.PatchDb != null;
+    public bool GameDbFromCommandLine => _options.GameDb != null;
+
+    public string CodesFolder => Settings.CodesFolder;
+    public int BackupCount => Settings.BackupCount;
+
+    /// <summary>Uses another codes folder, remembers it, and reloads everything that uses the codes.</summary>
+    public void UseCodesFolder(string folder)
+    {
+        Settings.CodesFolder = Path.GetFullPath(folder);
+        Store.Save(Settings);
+        Reload(reloadGame: true);
+    }
+
+    /// <summary>How many automatic backups to keep (1–1000); the next save already uses it.</summary>
+    public void SetBackupCount(int count)
+    {
+        if (count is < 1 or > MaxBackupCount)
+            throw new ArgumentOutOfRangeException(nameof(count), $"Backups to keep must be 1–{MaxBackupCount}.");
+        if (count == Settings.BackupCount) return;
+        Settings.BackupCount = count;
+        Store.Save(Settings);
+        Reload(reloadGame: false);
+    }
+
+    public const int MaxBackupCount = 1000;
+
+    /// <summary>How a path is written in settings.json: relative inside the Dokkan Pulse folder, else absolute.</summary>
+    public string StoredForm(string path) => Store.ToStored(path);
+
     /// <summary>"system", "light" or "dark", from settings.json.</summary>
     public string Theme => DokkanPulse.Core.Themes.Normalize(Settings.Theme);
 
