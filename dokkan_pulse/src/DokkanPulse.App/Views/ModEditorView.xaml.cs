@@ -33,6 +33,14 @@ public partial class ModEditorView : UserControl
         if (Keyboard.FocusedElement is TextBox box)
             BindingOperations.GetBindingExpression(box, TextBox.TextProperty)?.UpdateSource();
 
+        // Super Attacks tab: Ctrl+S saves the SA and the effect, Ctrl+B opens the focused conditions' builder.
+        if (vm.SelectedTab == ModEditorViewModel.SuperAttacksTab)
+        {
+            if (e.Key == Key.S) { vm.SuperAttacks.SaveAll(); e.Handled = true; }
+            else if (e.Key == Key.B) { vm.SuperAttacks.OpenFocusedBuilder(); e.Handled = true; }
+            return;
+        }
+
         // Leader Skill tab: Ctrl+S saves (name/description, then the row), Ctrl+B opens the condition builder.
         if (vm.SelectedTab == ModEditorViewModel.LeaderTab)
         {

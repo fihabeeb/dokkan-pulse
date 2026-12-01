@@ -451,12 +451,13 @@ public sealed partial class PatchDb
     ];
 
     /// <summary>
-    /// Removes the mod's own conditions that no passive or leader skill row in the DB mentions any more.
+    /// Removes the mod's own conditions that no row of <see cref="ConditionTables"/> (passives, leader skills,
+    /// SA effects, card SA rows) mentions any more.
     /// Matches on the raw text, so even rows with broken JSON keep their conditions.
     /// Built-in game conditions are never touched (they aren't in the mod's ID scheme).
     /// </summary>
     /// <summary>Tables whose causality_conditions can use the mod's own conditions.</summary>
-    private static readonly string[] ConditionTables = ["passive_skills", "leader_skills"];
+    private static readonly string[] ConditionTables = ["passive_skills", "leader_skills", "specials", "card_specials"];
 
     private static void DeleteUnusedConditions(SqliteConnection conn, long modId)
     {

@@ -268,7 +268,7 @@ public sealed class LeaderSkillTabTests : IDisposable
     public void Tabs_and_creating_the_set_removes_the_card_note()
     {
         var editor = NewModEditor();
-        Assert.Equal((0, 1, 2, 3), (ModEditorViewModel.CardTab, ModEditorViewModel.CategoriesTab, ModEditorViewModel.LeaderTab, ModEditorViewModel.PassiveTab));
+        Assert.Equal((0, 1, 2), (ModEditorViewModel.CardTab, ModEditorViewModel.CategoriesTab, ModEditorViewModel.LeaderTab));   // Super Attacks and Passive follow
         Assert.Equal(ModEditorViewModel.PassiveTab, editor.SelectedTab);
         Assert.True(editor.Leader.HasNoSet);
         Assert.False(editor.Leader.AddNewCommand.CanExecute(null));

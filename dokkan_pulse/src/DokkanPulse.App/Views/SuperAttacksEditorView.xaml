@@ -1,0 +1,310 @@
+<UserControl x:Class="DokkanPulse.App.Views.SuperAttacksEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:DokkanPulse.App.Controls">
+    <Grid>
+        <!-- ============ No cards yet ============ -->
+        <Border Style="{StaticResource NoteCard}" Padding="{StaticResource Pad16}" VerticalAlignment="Top"
+                Visibility="{Binding HasNoCards, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="Create the cards first" Style="{StaticResource SectionTitle}" Margin="{StaticResource Below4}" />
+                <TextBlock Text="Super Attacks go on both cards of the mod, so the cards have to exist first." TextWrapping="Wrap" Margin="{StaticResource Below12}" />
+                <Button Content="Go to the Card tab" Command="{Binding GoToCardTabCommand}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" />
+            </StackPanel>
+        </Border>
+
+        <Grid Visibility="{Binding HasCards, Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="360" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ============ The mod's SAs ============ -->
+            <DockPanel Margin="{StaticResource Right12}">
+                <TextBlock DockPanel.Dock="Top" Text="Super Attacks" Style="{StaticResource SectionTitle}" Margin="{StaticResource Below8}" />
+                <Button DockPanel.Dock="Top" Content="Add the default 12-Ki SA" Command="{Binding AddDefaultSaCommand}" Style="{StaticResource PrimaryButton}"
+                        HorizontalAlignment="Stretch" Margin="{StaticResource Below8}"
+                        ToolTip="A Normal 12-Ki SA on both cards, special bonus 5 at lv 20; fill in the rest, then Save SA"
+                        Visibility="{Binding CanAddDefault, Converter={StaticResource BoolToVisibility}}" />
+                <Button DockPanel.Dock="Top" Content="+ Add SA" Command="{Binding AddSaCommand}" HorizontalAlignment="Stretch" Margin="{StaticResource Below8}"
+                        ToolTip="Another SA on both cards (e.g. an 18-Ki Hyper)"
+                        Visibility="{Binding CanAddDefault, Converter={StaticResource InverseBoolToVisibility}}" />
+                <ListBox ItemsSource="{Binding SuperAttacks}" SelectedItem="{Binding SelectedItem}" AutomationProperties.Name="Super Attacks list"
+                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,2">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <!-- ============ The selected SA ============ -->
+            <TextBlock Grid.Column="1" Text="No Super Attacks yet. Add the default 12-Ki SA to start." Style="{StaticResource MutedText}"
+                       Visibility="{Binding HasSa, Converter={StaticResource InverseBoolToVisibility}}" />
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Visibility="{Binding HasSa, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel x:Name="Form" PreviewGotKeyboardFocus="Form_PreviewGotKeyboardFocus" Margin="{StaticResource Right8}">
+                    <DockPanel Margin="{StaticResource Below12}">
+                        <Button DockPanel.Dock="Right" Content="Delete SA" Command="{Binding DeleteSaCommand}" Style="{StaticResource DangerButton}"
+                                ToolTip="Delete the set, all its effects and its rows on both cards (asks first)" />
+                        <TextBlock Text="{Binding SaTitle}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                        <Button Content="Save SA" Command="{Binding SaveSaCommand}" Style="{StaticResource PrimaryButton}" Margin="{StaticResource Left12}"
+                                ToolTip="Write the SA and its row on both cards in one save (Ctrl+S)" />
+                        <Button Content="Revert" Command="{Binding RevertSaCommand}" Margin="{StaticResource Left8}" />
+                        <c:StatusToast Message="{Binding Message}" IsError="{Binding MessageIsError}" Margin="{StaticResource Left12}" />
+                    </DockPanel>
+
+                    <!-- 1. The SA (special_sets) -->
+                    <HeaderedContentControl Style="{StaticResource FormSection}" Header="1. The Super Attack (special_sets)">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="{StaticResource FormGutterWidth}" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Name" Tag="special_sets.name">
+                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA name" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Multiplier" Tag="increase_rate">
+                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding IncreaseRateText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA increase rate" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Lv bonus" Tag="lv_bonus">
+                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding LvBonusText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA lv bonus" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Aim target" Tag="aim_target">
+                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding AimTargetText, UpdateSourceTrigger=PropertyChanged}" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Inactive" Tag="is_inactive">
+                                    <CheckBox IsChecked="{Binding IsInactive}" Content="is__inactive" VerticalAlignment="Center" />
+                                </HeaderedContentControl>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Description" Tag="special_sets.description">
+                                    <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                             MinHeight="96" MaxHeight="160" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="SA description" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Activation text (optional)" Tag="causality_description">
+                                    <TextBox Text="{Binding CausalityDescription, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                             MinHeight="48" MaxHeight="100" VerticalScrollBarVisibility="Auto" />
+                                </HeaderedContentControl>
+                            </StackPanel>
+                        </Grid>
+                    </HeaderedContentControl>
+
+                    <!-- 3. On the cards (card_specials) -->
+                    <HeaderedContentControl Style="{StaticResource FormSection}" Header="On the cards (card_specials, one row per card)">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="{StaticResource FormGutterWidth}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Style" Tag="style">
+                                        <ComboBox Height="{StaticResource FieldHeight}" ItemsSource="{Binding Styles}" SelectedItem="{Binding Style}" AutomationProperties.Name="SA style" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Ki to launch" Tag="eball_num_start">
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EballText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA eball" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Animation – 0 card" Tag="view_id">
+                                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Views}" SelectedId="{Binding BaseViewId}" AutomationProperties.Name="SA view 0 card" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Animation – 1 card" Tag="view_id">
+                                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Views}" SelectedId="{Binding AwakenedViewId}" AutomationProperties.Name="SA view 1 card" />
+                                    </HeaderedContentControl>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Special bonus 1" Tag="special_bonus_id1">
+                                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Bonuses}" SelectedId="{Binding Bonus1Id}" AutomationProperties.Name="SA bonus 1" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="… at SA level" Tag="special_bonus_lv1">
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding Bonus1LvText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Special bonus 2" Tag="special_bonus_id2">
+                                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Bonuses}" SelectedId="{Binding Bonus2Id}" AutomationProperties.Name="SA bonus 2" />
+                                    </HeaderedContentControl>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="… at SA level" Tag="special_bonus_lv2">
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding Bonus2LvText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </HeaderedContentControl>
+                                </StackPanel>
+                            </Grid>
+                            <HeaderedContentControl Style="{StaticResource FormField}" Header="Card conditions" Tag="card_specials.causality_conditions">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Builder…" Margin="{StaticResource Left8}" Command="{Binding OpenCardConditionBuilderCommand}"
+                                                ToolTip="When the SA can be used (optional); same builder as passives" />
+                                        <TextBox Height="{StaticResource FieldHeight}" FontFamily="{StaticResource MonoFont}"
+                                                 Text="{Binding CardConditions.Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA card conditions" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding CardConditions.Preview}" Style="{StaticResource MonoCaption}" Margin="{StaticResource Above4}" />
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <Expander Header="More card__specials columns" Margin="{StaticResource Above4}">
+                                <Grid Margin="{StaticResource Above4}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="{StaticResource FormGutterWidth}" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Priority" Tag="priority">
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding PriorityText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Lv start" Tag="lv_start">
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding LvStartText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Bonus 1 view" Tag="bonus_view_id1">
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding BonusView1Text, UpdateSourceTrigger=PropertyChanged}" />
+                                        </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Bonus 2 view" Tag="bonus_view_id2">
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding BonusView2Text, UpdateSourceTrigger=PropertyChanged}" />
+                                        </HeaderedContentControl>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Costume condition" Tag="card_costume_condition_id">
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding CostumeText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Asset (blank = NULL)" Tag="special_asset_id">
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding AssetText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Detail view priority" Tag="detail_view_priority">
+                                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding DetailViewPriorityText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </HeaderedContentControl>
+                                    </StackPanel>
+                                </Grid>
+                            </Expander>
+                        </StackPanel>
+                    </HeaderedContentControl>
+
+                    <!-- 2. Effects (specials) -->
+                    <HeaderedContentControl Style="{StaticResource FormSection}" Header="2. Effects (specials)">
+                        <StackPanel>
+                            <TextBlock Text="{Binding EffectsNote}" Style="{StaticResource MutedText}"
+                                       Visibility="{Binding EffectsNote, Converter={StaticResource EmptyToCollapsed}}" />
+                            <Border Padding="{StaticResource Pad12}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4"
+                                    Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding EffectFormTitle}" FontWeight="SemiBold" Margin="{StaticResource Below8}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="{StaticResource FormGutterWidth}" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <HeaderedContentControl Style="{StaticResource FormField}" Header="Type" Tag="type">
+                                                <ComboBox Height="{StaticResource FieldHeight}" ItemsSource="{Binding EffectTypes}" SelectedItem="{Binding EffectType}" />
+                                            </HeaderedContentControl>
+                                            <HeaderedContentControl Style="{StaticResource FormField}" Header="Effect" Tag="efficacy_type" FontWeight="SemiBold">
+                                                <c:CodePicker Height="{StaticResource FieldHeight}" FontWeight="Normal" List="{Binding Efficacies}" SelectedId="{Binding EfficacyId}"
+                                                              AutomationProperties.Name="SA effect efficacy" />
+                                            </HeaderedContentControl>
+                                            <HeaderedContentControl Style="{StaticResource FormField}" Header="Who it affects" Tag="target_type">
+                                                <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Targets}" SelectedId="{Binding TargetId}" AutomationProperties.Name="SA effect target" />
+                                            </HeaderedContentControl>
+                                            <HeaderedContentControl Style="{StaticResource FormField}" Header="How it's calculated" Tag="calc_option">
+                                                <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CalcOptions}" SelectedId="{Binding CalcOptionId}" AutomationProperties.Name="SA effect calc" />
+                                            </HeaderedContentControl>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <HeaderedContentControl Style="{StaticResource FormField}" Header="Turns" Tag="turn">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding TurnText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA effect turn" />
+                                            </HeaderedContentControl>
+                                            <HeaderedContentControl Style="{StaticResource FormField}" Header="Chance (%)" Tag="prob">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding ProbText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA effect prob" />
+                                            </HeaderedContentControl>
+                                            <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding EffValue1Label}" Tag="eff_value1"
+                                                                    Opacity="{Binding EffValue1Used, Converter={StaticResource UsedToOpacity}}">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffValue1Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA effect value 1" />
+                                            </HeaderedContentControl>
+                                            <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding EffValue2Label}" Tag="eff_value2"
+                                                                    Opacity="{Binding EffValue2Used, Converter={StaticResource UsedToOpacity}}">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffValue2Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA effect value 2" />
+                                            </HeaderedContentControl>
+                                            <HeaderedContentControl Style="{StaticResource FormField}" Header="{Binding EffValue3Label}" Tag="eff_value3"
+                                                                    Opacity="{Binding EffValue3Used, Converter={StaticResource UsedToOpacity}}">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EffValue3Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA effect value 3" />
+                                            </HeaderedContentControl>
+                                        </StackPanel>
+                                    </Grid>
+                                    <HeaderedContentControl Style="{StaticResource FormField}" Header="Conditions" Tag="specials.causality_conditions">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="Builder…" Margin="{StaticResource Left8}" Command="{Binding OpenEffectConditionBuilderCommand}"
+                                                        ToolTip="Same builder as passives (Ctrl+B)" />
+                                                <TextBox Height="{StaticResource FieldHeight}" FontFamily="{StaticResource MonoFont}"
+                                                         Text="{Binding EffectConditions.Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SA effect conditions" />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding EffectConditions.Preview}" Style="{StaticResource MonoCaption}" Margin="{StaticResource Above4}" />
+                                        </StackPanel>
+                                    </HeaderedContentControl>
+                                    <DockPanel Margin="{StaticResource Above8}">
+                                        <Button DockPanel.Dock="Right" Content="Delete effect" Command="{Binding DeleteEffectCommand}" Style="{StaticResource DangerButton}" />
+                                        <Button Content="Add effect" Command="{Binding AddEffectCommand}" Style="{StaticResource PrimaryButton}"
+                                                Visibility="{Binding IsEditingEffect, Converter={StaticResource InverseBoolToVisibility}}" ToolTip="Add the form as a new effect (Ctrl+S)" />
+                                        <Button Content="Save effect" Command="{Binding SaveEffectCommand}" Style="{StaticResource PrimaryButton}"
+                                                Visibility="{Binding IsEditingEffect, Converter={StaticResource BoolToVisibility}}" ToolTip="Save the effect being edited (Ctrl+S)" />
+                                        <Button Content="Add as new effect" Command="{Binding AddEffectCommand}" Margin="{StaticResource Left8}"
+                                                Visibility="{Binding IsEditingEffect, Converter={StaticResource BoolToVisibility}}" />
+                                        <Button Content="Clear" Command="{Binding ClearEffectCommand}" Margin="{StaticResource Left8}" HorizontalAlignment="Left" />
+                                    </DockPanel>
+                                    <DataGrid x:Name="EffectsGrid" ItemsSource="{Binding Effects}" SelectedItem="{Binding SelectedEffect}" Style="{StaticResource ListGrid}"
+                                              Margin="{StaticResource Above8}" MaxHeight="260" AutomationProperties.Name="SA effects">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="90" />
+                                            <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="60" />
+                                            <DataGridTextColumn Header="Effect" Binding="{Binding Effect}" Width="1.6*" />
+                                            <DataGridTextColumn Header="Target" Binding="{Binding Target}" Width="1*" />
+                                            <DataGridTextColumn Header="Calc" Binding="{Binding Calc}" Width="0.9*" />
+                                            <DataGridTextColumn Header="Turn" Binding="{Binding Row.Turn}" Width="50" />
+                                            <DataGridTextColumn Header="Prob" Binding="{Binding Row.Prob}" Width="50" />
+                                            <DataGridTextColumn Header="eff 1" Binding="{Binding Row.EffValue1}" Width="55" />
+                                            <DataGridTextColumn Header="eff 2" Binding="{Binding Row.EffValue2}" Width="55" />
+                                            <DataGridTextColumn Header="eff 3" Binding="{Binding Row.EffValue3}" Width="55" />
+                                            <DataGridTextColumn Header="Conditions" Binding="{Binding Conditions}" Width="0.8*" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </HeaderedContentControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ============ Details panel ============ -->
+            <Border Grid.Column="2" Margin="{StaticResource Left12}" Padding="{StaticResource Pad12}" Style="{StaticResource NoteCard}" VerticalAlignment="Top"
+                    Visibility="{Binding HasSa, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding DetailsTitle}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding DetailsSections}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="Box" Padding="{StaticResource Pad8}" Margin="{StaticResource Below8}" CornerRadius="4">
+                                    <StackPanel>
+                                        <Border BorderBrush="{DynamicResource NoteBorderBrush}" BorderThickness="0,0,0,1" Margin="{StaticResource Below4}"
+                                                Visibility="{Binding Heading, Converter={StaticResource EmptyToCollapsed}}">
+                                            <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}" Margin="{StaticResource Below4}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Highlight}" Value="True">
+                                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource NoteHighlightBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

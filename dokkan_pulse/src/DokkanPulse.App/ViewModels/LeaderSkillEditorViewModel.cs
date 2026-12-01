@@ -42,26 +42,30 @@ public sealed class PickItemList(IEnumerable<PickItem> items, string missingText
     }
 }
 
-/// <summary>Sub-target sets from the game DB, plus "0 – no sub-target".</summary>
-public sealed class SubTargetPickList(LookupList? sets) : IPickList
+/// <summary>A game DB list plus a "0 – none" entry (sub-target sets, special bonuses …).</summary>
+public class NoneOrLookupList(LookupList? list, string noneName, string missingText) : IPickList
 {
-    public static readonly PickItem None = new(0, "no sub-target", "", IsSynthetic: true);
+    public PickItem None { get; } = new(0, noneName, "", IsSynthetic: true);
 
-    public IPickItem? FindItem(long id) => id == 0 ? None : sets?.Find(id);
-    public string MissingText => "(not in the game DB's sub_target_types)";
+    public IPickItem? FindItem(long id) => id == 0 ? None : list?.Find(id);
+    public string MissingText { get; } = missingText;
     public event EventHandler? Changed { add { } remove { } }
 
     public IReadOnlyList<IPickItem> SearchItems(string? query)
     {
-        var found = sets?.Search(query, limit: 1000) ?? [];
+        var found = list?.Search(query, limit: 1000) ?? [];
         var q = (query ?? "").Trim();
-        var withNone = q.Length == 0 || "0 no sub-target none".Contains(q, StringComparison.OrdinalIgnoreCase);
+        var withNone = q.Length == 0 || $"0 {None.Name} none".Contains(q, StringComparison.OrdinalIgnoreCase);
         return withNone ? [None, .. found] : [.. found];
     }
 
-    /// <summary>"\"Super Heroes\" category" for set 329; "no sub-target" for 0.</summary>
-    public string Describe(long id) => id == 0 ? None.Name : sets?.Find(id)?.Name is { Length: > 0 } name ? name : "not in the game DB's sub_target_types";
+    /// <summary>The entry's name, or the missing text.</summary>
+    public string Describe(long id) => id == 0 ? None.Name : list?.Find(id)?.Name is { Length: > 0 } name ? name : MissingText.Trim('(', ')');
 }
+
+/// <summary>Sub-target sets from the game DB, plus "0 – no sub-target".</summary>
+public sealed class SubTargetPickList(LookupList? sets)
+    : NoneOrLookupList(sets, "no sub-target", "(not in the game DB's sub_target_types)");
 
 /// <summary>A row in the leader skill table, with codes turned into names.</summary>
 public sealed record LeaderRowItem(LeaderSkillRow Row, string Timing, string Effect, string Values, string Target, string SubTarget, string Calc, string Conditions)
