@@ -43,6 +43,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Status dots: true = opened fine.</summary>
     public bool PatchDbOk => Services.Db != null;
     public bool GameDbOk => Services.Game != null;
+    /// <summary>The status in words, for the chips' tooltips (the dot alone is colour only).</summary>
+    public string PatchDbStatus => PatchDbOk ? "Opened" : "Problem – see the red bar";
+    public string GameDbStatus => GameDbOk ? "Opened (read-only)" : "Problem – see the red bar";
     public string SandboxNote => Services.IsSandbox ? "SANDBOX – settings, mods.json and backups are kept in the sandbox folder" : "";
     public IReadOnlyList<string> Problems => Services.Problems;
     public bool HasProblems => Services.Problems.Count > 0;
@@ -88,6 +91,8 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(GameDbFileName));
         OnPropertyChanged(nameof(PatchDbOk));
         OnPropertyChanged(nameof(GameDbOk));
+        OnPropertyChanged(nameof(PatchDbStatus));
+        OnPropertyChanged(nameof(GameDbStatus));
         OnPropertyChanged(nameof(Problems));
         OnPropertyChanged(nameof(HasProblems));
         ShowModsList();

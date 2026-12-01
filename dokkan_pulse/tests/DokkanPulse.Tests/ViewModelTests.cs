@@ -461,6 +461,29 @@ public sealed class ViewModelTests : IDisposable
         Assert.Equal(Path.GetFileName(_services.GameDbPath), main.GameDbFileName);
         Assert.True(main.PatchDbOk);
         Assert.True(main.GameDbOk);
+        Assert.Equal("Opened", main.PatchDbStatus);
+        Assert.Equal("Opened (read-only)", main.GameDbStatus);
+    }
+
+    [Fact]
+    public void Chip_status_says_problem_when_the_patches_db_is_missing()
+    {
+        var services = new AppServices(new StartupOptions(PatchDb: _tmp.Combine("missing.sqlite"), Sandbox: _tmp.Combine("sandbox2")),
+            preloadedGame: _services.Game);
+        var main = new MainViewModel(services, _dialogs);
+        Assert.False(main.PatchDbOk);
+        Assert.Equal("Problem – see the red bar", main.PatchDbStatus);
+        Assert.False(File.Exists(_tmp.Combine("missing.sqlite")));
+    }
+
+    [Fact]
+    public void Mod_rows_show_a_title_and_row_count()
+    {
+        Assert.Equal("Shown", new ModRow(100040, "Shown", "Passive", 1, "", true).Title);
+        Assert.Equal("Passive", new ModRow(100040, " ", "Passive", 1, "", true).Title);
+        Assert.Equal("Mod 100040", new ModRow(100040, "", "", 0, "", false).Title);
+        Assert.Equal("1 passive row", new ModRow(100040, "", "", 1, "", true).PassiveCountText);
+        Assert.Equal("3 passive rows", new ModRow(100040, "", "", 3, "", true).PassiveCountText);
     }
 
     [Fact]

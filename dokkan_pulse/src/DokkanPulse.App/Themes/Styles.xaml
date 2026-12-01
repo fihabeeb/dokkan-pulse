@@ -70,6 +70,13 @@
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
+    <!-- The one big call to action on a page (e.g. "New mod") -->
+    <Style x:Key="BigPrimaryButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="FontSize" Value="{StaticResource SectionTitleSize}" />
+        <Setter Property="MinHeight" Value="36" />
+    </Style>
+
     <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
     </Style>

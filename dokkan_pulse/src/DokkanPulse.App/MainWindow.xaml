@@ -23,7 +23,8 @@
                 <Border Style="{StaticResource Chip}">
                     <Border.ToolTip>
                         <TextBlock>
-                            <Run Text="Patches DB:" FontWeight="SemiBold" /> <Run Text="{Binding PatchDbPath, Mode=OneWay}" />
+                            <Run Text="Patches DB:" FontWeight="SemiBold" /> <Run Text="{Binding PatchDbStatus, Mode=OneWay}" /><LineBreak />
+                            <Run Text="{Binding PatchDbPath, Mode=OneWay}" />
                         </TextBlock>
                     </Border.ToolTip>
                     <StackPanel Orientation="Horizontal">
@@ -37,7 +38,8 @@
                 <Border Style="{StaticResource Chip}">
                     <Border.ToolTip>
                         <TextBlock>
-                            <Run Text="Game DB (read-only):" FontWeight="SemiBold" /> <Run Text="{Binding GameDbPath, Mode=OneWay}" />
+                            <Run Text="Game DB:" FontWeight="SemiBold" /> <Run Text="{Binding GameDbStatus, Mode=OneWay}" /><LineBreak />
+                            <Run Text="{Binding GameDbPath, Mode=OneWay}" />
                         </TextBlock>
                     </Border.ToolTip>
                     <StackPanel Orientation="Horizontal">

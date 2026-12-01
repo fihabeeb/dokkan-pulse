@@ -10,6 +10,12 @@ namespace DokkanPulse.App.ViewModels;
 public sealed record ModRow(long ModId, string DisplayName, string PassiveName, int PassiveCount, string CreatedAt, bool IsInDb)
 {
     public string Status => IsInDb ? "" : "not in this patches DB";
+
+    /// <summary>Main text of the row: the display name, or the passive name / mod ID when it's blank.</summary>
+    public string Title => !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName
+                         : !string.IsNullOrWhiteSpace(PassiveName) ? PassiveName
+                         : $"Mod {ModId}";
+    public string PassiveCountText => PassiveCount == 1 ? "1 passive row" : $"{PassiveCount} passive rows";
 }
 
 /// <summary>The app's mods, with search, and the "New mod" panel.</summary>

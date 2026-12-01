@@ -78,6 +78,8 @@
         <SolidColorBrush x:Key="ErrorBorderBrush" Color="#FCA5A5" />
         <SolidColorBrush x:Key="WarningBrush" Color="#B45309" />
         <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFF7ED" />
+        <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#F0FDF4" />
+        <SolidColorBrush x:Key="SuccessBorderBrush" Color="#BBF7D0" />
         <SolidColorBrush x:Key="InfoBrush" Color="#1E40AF" />
         <SolidColorBrush x:Key="InfoBackgroundBrush" Color="#EFF6FF" />
         <SolidColorBrush x:Key="InfoBorderBrush" Color="#BFDBFE" />
@@ -119,6 +121,8 @@
         <SolidColorBrush x:Key="ErrorBorderBrush" Color="#7F1D1D" />
         <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
         <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#3A2812" />
+        <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#14291C" />
+        <SolidColorBrush x:Key="SuccessBorderBrush" Color="#166534" />
         <SolidColorBrush x:Key="InfoBrush" Color="#93C5FD" />
         <SolidColorBrush x:Key="InfoBackgroundBrush" Color="#172033" />
         <SolidColorBrush x:Key="InfoBorderBrush" Color="#1E3A8A" />

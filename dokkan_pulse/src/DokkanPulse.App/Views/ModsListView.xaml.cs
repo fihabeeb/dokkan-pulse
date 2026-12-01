@@ -13,12 +13,12 @@ public partial class ModsListView : UserControl
 
     private ModsListViewModel? Vm => DataContext as ModsListViewModel;
 
-    private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private void List_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (Vm?.OpenSelectedCommand.CanExecute(null) == true) Vm.OpenSelectedCommand.Execute(null);
     }
 
-    private void Grid_KeyDown(object sender, KeyEventArgs e)
+    private void List_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter || Vm?.OpenSelectedCommand.CanExecute(null) != true) return;
         Vm.OpenSelectedCommand.Execute(null);
