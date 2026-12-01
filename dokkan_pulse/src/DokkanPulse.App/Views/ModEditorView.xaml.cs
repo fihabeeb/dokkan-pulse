@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -33,12 +33,12 @@ public partial class ModEditorView : UserControl
         if (Keyboard.FocusedElement is TextBox box)
             BindingOperations.GetBindingExpression(box, TextBox.TextProperty)?.UpdateSource();
 
-        // Card tab: Ctrl+S saves the cards; the passive shortcuts don't apply there.
-        if (vm.SelectedTab == ModEditorViewModel.CardTab)
+        // Card / Categories tab: Ctrl+S saves that tab; the passive shortcuts don't apply there.
+        if (vm.SelectedTab != ModEditorViewModel.PassiveTab)
         {
             if (e.Key == Key.S)
             {
-                Run(vm.Card.SaveCommand);
+                Run(vm.SelectedTab == ModEditorViewModel.CardTab ? vm.Card.SaveCommand : vm.Categories.SaveCommand);
                 e.Handled = true;
             }
             return;

@@ -1,4 +1,4 @@
-<UserControl x:Class="DokkanPulse.App.Views.ModEditorView"
+﻿<UserControl x:Class="DokkanPulse.App.Views.ModEditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:DokkanPulse.App.Controls"
@@ -46,6 +46,9 @@
         <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTab}" AutomationProperties.Name="Mod parts">
             <TabItem Header="Card" AutomationProperties.Name="Card tab">
                 <views:CardEditorView DataContext="{Binding Card}" Margin="{StaticResource Above8}" />
+            </TabItem>
+            <TabItem Header="Categories" AutomationProperties.Name="Categories tab">
+                <views:CategoriesEditorView DataContext="{Binding Categories}" Margin="{StaticResource Above8}" />
             </TabItem>
             <TabItem Header="Passive" AutomationProperties.Name="Passive tab">
         <Grid Margin="{StaticResource Above8}">

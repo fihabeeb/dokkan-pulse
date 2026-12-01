@@ -58,13 +58,23 @@ public sealed partial class ModEditorViewModel : ObservableObject
         LoadRows();
         UpdateDetails();
         Card = new CardEditorViewModel(services, dialogs, modId);
+        Categories = new CategoriesEditorViewModel(services, modId, () => SelectedTab = CardTab);
+        // Cards created or removed on the Card tab: the Categories tab follows.
+        Card.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CardEditorViewModel.HasCards)) Categories.Refresh();
+        };
     }
 
     /// <summary>The Card tab (both cards of the mod).</summary>
     public CardEditorViewModel Card { get; }
 
+    /// <summary>The Categories tab (both cards' ordered category list).</summary>
+    public CategoriesEditorViewModel Categories { get; }
+
     public const int CardTab = 0;
-    public const int PassiveTab = 1;
+    public const int CategoriesTab = 1;
+    public const int PassiveTab = 2;
 
     /// <summary>The tab showing: Card or Passive. Opens on Passive, as in V1.</summary>
     [ObservableProperty] public partial int SelectedTab { get; set; } = PassiveTab;
@@ -120,6 +130,8 @@ public sealed partial class ModEditorViewModel : ObservableObject
             return;
         if (!ConfirmDiscardRowChanges()) return;
         if (Card.HasUnsavedChanges && !_dialogs.Confirm("The cards have unsaved changes (Card tab). Leave anyway?", "Unsaved changes"))
+            return;
+        if (Categories.HasUnsavedChanges && !_dialogs.Confirm("The categories have unsaved changes (Categories tab). Leave anyway?", "Unsaved changes"))
             return;
         _back();
     }
