@@ -78,6 +78,9 @@
         <SolidColorBrush x:Key="ErrorBorderBrush" Color="#FCA5A5" />
         <SolidColorBrush x:Key="WarningBrush" Color="#B45309" />
         <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFF7ED" />
+        <SolidColorBrush x:Key="InfoBrush" Color="#1E40AF" />
+        <SolidColorBrush x:Key="InfoBackgroundBrush" Color="#EFF6FF" />
+        <SolidColorBrush x:Key="InfoBorderBrush" Color="#BFDBFE" />
 
         <!-- Details panel (notes about the focused field) -->
         <SolidColorBrush x:Key="NoteBackgroundBrush" Color="#FFFBEB" />
@@ -116,6 +119,9 @@
         <SolidColorBrush x:Key="ErrorBorderBrush" Color="#7F1D1D" />
         <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
         <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#3A2812" />
+        <SolidColorBrush x:Key="InfoBrush" Color="#93C5FD" />
+        <SolidColorBrush x:Key="InfoBackgroundBrush" Color="#172033" />
+        <SolidColorBrush x:Key="InfoBorderBrush" Color="#1E3A8A" />
 
         <SolidColorBrush x:Key="NoteBackgroundBrush" Color="#2D2818" />
         <SolidColorBrush x:Key="NoteBorderBrush" Color="#5C4A1A" />

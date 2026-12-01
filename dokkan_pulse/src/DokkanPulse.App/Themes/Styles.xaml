@@ -107,6 +107,51 @@
         <Setter Property="CornerRadius" Value="4" />
     </Style>
 
+    <!-- ===== App shell ===== -->
+    <!-- A database "chip" in the top bar: dot + file name -->
+    <Style x:Key="Chip" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- Status dot: set Tag to the "opened fine" bool; green when true, red otherwise -->
+    <Style x:Key="StatusDot" TargetType="Ellipse">
+        <Setter Property="Width" Value="8" />
+        <Setter Property="Height" Value="8" />
+        <Setter Property="Margin" Value="{StaticResource Right8}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Fill" Value="{DynamicResource ErrorBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <!-- Full-width bars under the top bar -->
+    <Style x:Key="InfoBar" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource InfoBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InfoBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="{StaticResource PadBar}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource InfoBrush}" />
+    </Style>
+    <Style x:Key="ErrorBar" TargetType="Border" BasedOn="{StaticResource InfoBar}">
+        <Setter Property="Background" Value="{DynamicResource ErrorBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <!-- Icon at the start of a bar (Windows icon font) -->
+    <Style x:Key="BarIcon" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+        <Setter Property="FontSize" Value="{StaticResource BodySize}" />
+        <Setter Property="Margin" Value="{StaticResource Right8}" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Padding" Value="0,2,0,0" />
+    </Style>
+
     <!-- ===== Text ===== -->
     <!-- Page title: the one big heading of a screen (e.g. "Mod 123456") -->
     <Style x:Key="PageTitle" TargetType="TextBlock">

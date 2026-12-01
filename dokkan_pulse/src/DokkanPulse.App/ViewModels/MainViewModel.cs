@@ -21,8 +21,28 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial object? CurrentPage { get; set; }
 
+    /// <summary>"Dokkan Pulse" on the mods list, "Dokkan Pulse – name (mod ID)" in the mod editor.</summary>
+    public string WindowTitle => CurrentPage is ModEditorViewModel editor ? $"Dokkan Pulse – {editor.WindowName}" : "Dokkan Pulse";
+
+    partial void OnCurrentPageChanged(object? oldValue, object? newValue)
+    {
+        if (oldValue is ModEditorViewModel oldEditor) oldEditor.PropertyChanged -= Editor_PropertyChanged;
+        if (newValue is ModEditorViewModel newEditor) newEditor.PropertyChanged += Editor_PropertyChanged;
+        OnPropertyChanged(nameof(WindowTitle));
+    }
+
+    private void Editor_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ModEditorViewModel.WindowName)) OnPropertyChanged(nameof(WindowTitle));
+    }
+
     public string PatchDbPath => Services.PatchDbPath;
     public string GameDbPath => Services.GameDbPath;
+    public string PatchDbFileName => System.IO.Path.GetFileName(PatchDbPath);
+    public string GameDbFileName => System.IO.Path.GetFileName(GameDbPath);
+    /// <summary>Status dots: true = opened fine.</summary>
+    public bool PatchDbOk => Services.Db != null;
+    public bool GameDbOk => Services.Game != null;
     public string SandboxNote => Services.IsSandbox ? "SANDBOX – settings, mods.json and backups are kept in the sandbox folder" : "";
     public IReadOnlyList<string> Problems => Services.Problems;
     public bool HasProblems => Services.Problems.Count > 0;
@@ -64,6 +84,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(PatchDbPath));
         OnPropertyChanged(nameof(GameDbPath));
+        OnPropertyChanged(nameof(PatchDbFileName));
+        OnPropertyChanged(nameof(GameDbFileName));
+        OnPropertyChanged(nameof(PatchDbOk));
+        OnPropertyChanged(nameof(GameDbOk));
         OnPropertyChanged(nameof(Problems));
         OnPropertyChanged(nameof(HasProblems));
         ShowModsList();

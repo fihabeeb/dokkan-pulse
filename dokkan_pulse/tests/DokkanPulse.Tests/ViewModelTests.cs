@@ -452,4 +452,39 @@ public sealed class ViewModelTests : IDisposable
         Assert.True(vm.ExecTimings!.Find(17)!.IsObsolete);
         Assert.Equal(CodeList.TargetNone, vm.Targets!.Find(0));
     }
+
+    [Fact]
+    public void Top_bar_shows_file_names_and_status()
+    {
+        var main = new MainViewModel(_services, _dialogs);
+        Assert.Equal(Path.GetFileName(_services.PatchDbPath), main.PatchDbFileName);
+        Assert.Equal(Path.GetFileName(_services.GameDbPath), main.GameDbFileName);
+        Assert.True(main.PatchDbOk);
+        Assert.True(main.GameDbOk);
+    }
+
+    [Fact]
+    public void Window_title_follows_the_page_and_the_saved_display_name()
+    {
+        var editor = NewModEditor("Title Passive");
+        var main = new MainViewModel(_services, _dialogs);
+        Assert.Equal("Dokkan Pulse", main.WindowTitle);
+
+        main.OpenMod(editor.ModId);
+        var opened = Assert.IsType<ModEditorViewModel>(main.CurrentPage);
+        var expectedName = string.IsNullOrWhiteSpace(opened.DisplayName) ? "Title Passive" : opened.DisplayName;
+        Assert.Equal($"Dokkan Pulse – {expectedName} ({editor.ModId})", main.WindowTitle);
+
+        var changes = new List<string?>();
+        main.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        opened.DisplayName = "Typed Not Saved";
+        Assert.Equal($"Dokkan Pulse – {expectedName} ({editor.ModId})", main.WindowTitle);
+
+        opened.SaveModDetailsCommand.Execute(null);
+        Assert.Equal($"Dokkan Pulse – Typed Not Saved ({editor.ModId})", main.WindowTitle);
+        Assert.Contains(nameof(MainViewModel.WindowTitle), changes);
+
+        main.ShowModsList();
+        Assert.Equal("Dokkan Pulse", main.WindowTitle);
+    }
 }

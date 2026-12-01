@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DokkanPulse.App.ViewModels"
         xmlns:views="clr-namespace:DokkanPulse.App.Views"
-        Title="Dokkan Pulse" Height="860" Width="1360" MinWidth="1000" MinHeight="600" WindowState="Maximized"
+        Title="{Binding WindowTitle}" Height="860" Width="1360" MinWidth="1000" MinHeight="600" WindowState="Maximized"
         WindowStartupLocation="CenterScreen" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}">
     <Window.Resources>
         <DataTemplate DataType="{x:Type vm:ModsListViewModel}">
@@ -15,44 +15,64 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- Top bar: which databases are open -->
+        <!-- Top bar: app name, then the two databases as chips (dot = opened fine / problem, full path on hover) -->
         <Border DockPanel.Dock="Top" Background="{DynamicResource TopBarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="{StaticResource PadBar}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="3*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Dokkan Pulse" Style="{StaticResource SectionTitle}" Margin="{StaticResource Right16}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                           ToolTip="{Binding PatchDbPath}">
-                    <Run Text="Patches DB:" FontWeight="SemiBold" /> <Run Text="{Binding PatchDbPath, Mode=OneWay}" />
-                </TextBlock>
-                <Button Grid.Column="2" Content="Open…" Command="{Binding ChoosePatchDbCommand}" Margin="8,0,16,0" />
-                <TextBlock Grid.Column="3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedTextBrush}"
-                           ToolTip="{Binding GameDbPath}">
-                    <Run Text="Game DB (read-only):" FontWeight="SemiBold" /> <Run Text="{Binding GameDbPath, Mode=OneWay}" />
-                </TextBlock>
-                <Button Grid.Column="4" Content="Choose…" Command="{Binding ChooseGameDbCommand}" Margin="{StaticResource Left8}" />
-            </Grid>
-        </Border>
-        <Border DockPanel.Dock="Top" Background="{DynamicResource WarningBackgroundBrush}" Padding="{StaticResource PadBar}"
-                Visibility="{Binding SandboxNote, Converter={StaticResource EmptyToCollapsed}}">
-            <TextBlock Text="{Binding SandboxNote}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" />
+
+                <Border Style="{StaticResource Chip}">
+                    <Border.ToolTip>
+                        <TextBlock>
+                            <Run Text="Patches DB:" FontWeight="SemiBold" /> <Run Text="{Binding PatchDbPath, Mode=OneWay}" />
+                        </TextBlock>
+                    </Border.ToolTip>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding PatchDbOk}" />
+                        <TextBlock Text="Patches DB" Style="{StaticResource MutedText}" Margin="{StaticResource Right4}" />
+                        <TextBlock Text="{Binding PatchDbFileName}" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+                <Button Content="Open…" Command="{Binding ChoosePatchDbCommand}" Margin="8,0,16,0" ToolTip="Open another patches DB" />
+
+                <Border Style="{StaticResource Chip}">
+                    <Border.ToolTip>
+                        <TextBlock>
+                            <Run Text="Game DB (read-only):" FontWeight="SemiBold" /> <Run Text="{Binding GameDbPath, Mode=OneWay}" />
+                        </TextBlock>
+                    </Border.ToolTip>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding GameDbOk}" />
+                        <TextBlock Text="Game DB" Style="{StaticResource MutedText}" Margin="{StaticResource Right4}" />
+                        <TextBlock Text="{Binding GameDbFileName}" FontWeight="SemiBold" />
+                        <TextBlock Text="read-only" Style="{StaticResource Caption}" Margin="{StaticResource Left8}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <Button Content="Choose…" Command="{Binding ChooseGameDbCommand}" Margin="{StaticResource Left8}" ToolTip="Choose the game DB (opened read-only)" />
+            </StackPanel>
         </Border>
 
-        <!-- Problems: missing files etc. -->
-        <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackgroundBrush}" BorderBrush="{DynamicResource ErrorBorderBrush}" BorderThickness="0,0,0,1" Padding="{StaticResource PadBar}"
+        <!-- Sandbox: info bar -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource InfoBar}"
+                Visibility="{Binding SandboxNote, Converter={StaticResource EmptyToCollapsed}}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource BarIcon}" Text="&#xE946;" />
+                <TextBlock Text="{Binding SandboxNote}" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+
+        <!-- Problems (missing files etc.): error bar -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource ErrorBar}"
                 Visibility="{Binding HasProblems, Converter={StaticResource BoolToVisibility}}">
-            <ItemsControl ItemsSource="{Binding Problems}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding StringFormat='⚠ {0}'}" Style="{StaticResource ErrorText}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <DockPanel>
+                <TextBlock Style="{StaticResource BarIcon}" Text="&#xEA39;" />
+                <ItemsControl ItemsSource="{Binding Problems}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
         </Border>
 
         <ContentControl Content="{Binding CurrentPage}" Margin="{StaticResource Pad12}" Focusable="False" />

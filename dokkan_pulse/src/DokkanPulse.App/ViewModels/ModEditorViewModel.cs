@@ -51,6 +51,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         PassiveName = set.Name ?? "";
         Description = (set.ItemizedDescription ?? "").Replace("\r\n", "\n");
         ModDetailsDirty = false;
+        UpdateWindowName();
 
         LoadRows();
         UpdateDetails();
@@ -61,6 +62,17 @@ public sealed partial class ModEditorViewModel : ObservableObject
 
     public long ModId { get; }
     public string Title => $"Mod {ModId}";
+
+    /// <summary>For the window title: the saved display name (or passive name) and the mod ID.</summary>
+    [ObservableProperty] public partial string WindowName { get; private set; } = "";
+
+    private void UpdateWindowName()
+    {
+        var name = !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName.Trim()
+                 : !string.IsNullOrWhiteSpace(PassiveName) ? PassiveName.Trim()
+                 : "Mod";
+        WindowName = $"{name} ({ModId})";
+    }
 
     public CodeList? ExecTimings => Codes.Has(CodeKind.ExecTiming) ? Codes.ExecTimings : null;
     public CodeList? Efficacies => Codes.Has(CodeKind.Efficacy) ? Codes.Efficacies : null;
@@ -84,6 +96,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         if (Run(() => Db.UpdateMod(ModId, DisplayName, PassiveName, Description), "Mod details saved."))
         {
             ModDetailsDirty = false;
+            UpdateWindowName();
             LoadRows();
         }
     }
