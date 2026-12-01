@@ -71,6 +71,11 @@
                             <Button Content="Copy to new" Command="{Binding NewFromThisCommand}"
                                     Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Clear" Command="{Binding ClearCommand}" ToolTip="Blank form for a new passive (Ctrl+N)" />
+                            <Border Width="1" Margin="4,4,8,4" Background="{DynamicResource BorderBrush}" />
+                            <Button Content="Save as template…" Command="{Binding SaveAsTemplateCommand}"
+                                    ToolTip="Save the form's values under a name, to reuse on any mod (kept in templates.json, not the patches DB)" />
+                            <Button Content="Load template…" Command="{Binding LoadTemplateCommand}"
+                                    ToolTip="Fill the form from a saved template; nothing is written until Add / Save changes" />
                         </StackPanel>
                         <Button DockPanel.Dock="Right" Content="Delete row" Command="{Binding DeleteCommand}" Style="{StaticResource DangerButton}"
                                 Margin="{StaticResource Left16}" />
@@ -260,11 +265,29 @@
 
         <!-- ============ The mod's passive rows ============ -->
         <DockPanel Grid.Row="2">
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}">
-                <Run Text="Passive rows" /> <Run Text="{Binding Rows.Count, Mode=OneWay, StringFormat='({0})'}" Foreground="{DynamicResource MutedTextBrush}" FontWeight="Normal" />
-                <Run Text="– click a row to edit it" Foreground="{DynamicResource MutedTextBrush}" FontWeight="Normal" FontSize="{StaticResource CaptionSize}" />
-            </TextBlock>
-            <DataGrid x:Name="RowsGrid" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Style="{StaticResource ListGrid}"
+            <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Below4}">
+                <!-- Search: filters the table as you type; the edited row stays in the form even if hidden -->
+                <Grid DockPanel.Dock="Right" Width="340" VerticalAlignment="Center">
+                    <TextBox x:Name="RowFilterBox" Height="{StaticResource FieldHeight}" Padding="26,2,4,2"
+                             Text="{Binding RowFilter, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Search rows"
+                             ToolTip="Filter rows by ID, efficacy (number or name), timing, target or condition ID. Several words = all must match." />
+                    <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Margin="9,0,0,0"
+                               VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"
+                               Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock Text="Search rows…" Margin="28,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{DynamicResource MutedTextBrush}"
+                               Visibility="{Binding IsFiltering, Converter={StaticResource InverseBoolToVisibility}}" />
+                </Grid>
+                <TextBlock Style="{StaticResource SectionTitle}" VerticalAlignment="Center">
+                    <Run Text="Passive rows" /> <Run Text="{Binding RowCountText, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" FontWeight="Normal" />
+                    <Run Text="– click a row to edit it" Foreground="{DynamicResource MutedTextBrush}" FontWeight="Normal" FontSize="{StaticResource CaptionSize}" />
+                </TextBlock>
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" Margin="{StaticResource Below4}"
+                       Text="No rows match the search. Clear it to see all rows."
+                       Visibility="{Binding NoRowsMatch, Converter={StaticResource BoolToVisibility}}" />
+            <DataGrid x:Name="RowsGrid" ItemsSource="{Binding ShownRows}" SelectedItem="{Binding SelectedRow}" Style="{StaticResource ListGrid}"
                       AlternationCount="2" RowBackground="Transparent" AlternatingRowBackground="{DynamicResource AltRowBrush}">
                 <DataGrid.Resources>
                     <Style x:Key="MonoCell" TargetType="TextBlock">

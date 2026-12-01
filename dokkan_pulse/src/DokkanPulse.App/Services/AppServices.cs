@@ -59,6 +59,10 @@ public sealed class AppServices
     public string ModsFile => IsSandbox ? Path.Combine(_options.Sandbox!, "mods.json") : Paths.ModsFile;
     public string BackupsFolder => IsSandbox ? Path.Combine(_options.Sandbox!, "backups") : Settings.BackupsFolder;
 
+    /// <summary>Saved passive templates: app_data	emplates.json, or the sandbox folder's.</summary>
+    public string TemplatesFile => IsSandbox ? Path.Combine(_options.Sandbox!, "templates.json") : Paths.TemplatesFile;
+    public DokkanPulse.Core.Templates.TemplateStore Templates => new(TemplatesFile);
+
     /// <summary>Opens another patches DB and remembers it (unless it was given on the command line).</summary>
     public void UsePatchDb(string path)
     {

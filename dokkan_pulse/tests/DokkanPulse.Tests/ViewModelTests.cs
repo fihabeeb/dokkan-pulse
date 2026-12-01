@@ -24,6 +24,21 @@ public sealed class FakeDialogs : IDialogService
         Builders.Add(builder);
         return OnConditionBuilder?.Invoke(builder) ?? false;
     }
+
+    /// <summary>Answers to text prompts, in order; a null answer = Cancel. Empty queue = Cancel.</summary>
+    public Queue<string?> TextAnswers { get; } = new();
+    public List<string> TextPrompts { get; } = [];
+
+    public string? AskText(string title, string prompt, string initial)
+    {
+        TextPrompts.Add(prompt);
+        return TextAnswers.Count > 0 ? TextAnswers.Dequeue() : null;
+    }
+
+    /// <summary>What the "user" does in the templates list; returns true for Load.</summary>
+    public Func<TemplatesViewModel, bool>? OnTemplates { get; set; }
+
+    public bool ShowTemplates(TemplatesViewModel templates) => OnTemplates?.Invoke(templates) ?? false;
 }
 
 /// <summary>

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,6 +9,7 @@ using DokkanPulse.Core;
 using DokkanPulse.Core.Codes;
 using DokkanPulse.Core.Conditions;
 using DokkanPulse.Core.Data;
+using DokkanPulse.Core.Templates;
 
 namespace DokkanPulse.App.ViewModels;
 
@@ -250,7 +252,70 @@ public sealed partial class ModEditorViewModel : ObservableObject
 
     // ------------------------------------------------------------------ rows
 
+    /// <summary>All the mod's passive rows.</summary>
     public ObservableCollection<PassiveRowItem> Rows { get; } = [];
+
+    /// <summary>The rows the table shows: those matching <see cref="RowFilter"/> (all when it's blank).</summary>
+    public ObservableCollection<PassiveRowItem> ShownRows { get; } = [];
+
+    /// <summary>Search box above the table: ID, efficacy (number or name), timing, target or condition IDs.</summary>
+    [ObservableProperty]
+    public partial string RowFilter { get; set; } = "";
+
+    partial void OnRowFilterChanged(string value) => ApplyFilter();
+
+    public bool IsFiltering => RowFilter.Trim().Length > 0;
+
+    /// <summary>The search hides every row (shows a hint above the empty table).</summary>
+    public bool NoRowsMatch => IsFiltering && ShownRows.Count == 0 && Rows.Count > 0;
+
+    /// <summary>"(5)", or "(2 of 5 rows)" while filtering.</summary>
+    public string RowCountText => IsFiltering ? $"({ShownRows.Count} of {Rows.Count} rows)" : $"({Rows.Count})";
+
+    /// <summary>
+    /// Refills the table from <see cref="Rows"/>. Never changes which row is edited: a hidden edited row
+    /// stays in the form, and is selected again when the filter shows it.
+    /// </summary>
+    private void ApplyFilter()
+    {
+        ShownRows.Clear();
+        foreach (var r in Rows.Where(r => RowMatches(r, RowFilter))) ShownRows.Add(r);
+        OnPropertyChanged(nameof(RowCountText));
+        OnPropertyChanged(nameof(IsFiltering));
+        OnPropertyChanged(nameof(NoRowsMatch));
+        SelectInternally(EditingId is long id ? ShownRows.FirstOrDefault(r => r.Id == id) : null);
+    }
+
+    /// <summary>
+    /// True when every word of the query matches the row. A number matches part of the row's ID, or
+    /// its efficacy / timing / target / calc code, or one of its condition IDs. Words match the code
+    /// names (any case) or the conditions text.
+    /// </summary>
+    public static bool RowMatches(PassiveRowItem row, string? query)
+    {
+        foreach (var word in (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            bool ok;
+            if (long.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
+            {
+                var p = row.Row;
+                ok = row.Id.ToString(CultureInfo.InvariantCulture).Contains(word, StringComparison.Ordinal) ||
+                     p.EfficacyType == n || p.ExecTimingType == n || p.TargetType == n || p.CalcOption == n ||
+                     ConditionIds(row).Contains(n);
+            }
+            else
+            {
+                ok = new[] { row.Effect, row.Timing, row.Target, row.Calc, row.Conditions }
+                    .Any(t => t.Contains(word, StringComparison.CurrentCultureIgnoreCase));
+            }
+            if (!ok) return false;
+        }
+        return true;
+    }
+
+    private static IEnumerable<long> ConditionIds(PassiveRowItem row) =>
+        System.Text.RegularExpressions.Regex.Matches(row.Conditions, "[0-9]+")
+            .Select(m => long.TryParse(m.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : -1);
 
     [ObservableProperty]
     public partial PassiveRowItem? SelectedRow { get; set; }
@@ -295,7 +360,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         foreach (var p in Db.GetPassives(ModId)) Rows.Add(ToItem(p));
         OnPropertyChanged(nameof(NextPassiveId));
         OnPropertyChanged(nameof(FormTitle));
-        SelectInternally(EditingId is long id ? Rows.FirstOrDefault(r => r.Id == id) : null);
+        ApplyFilter();      // also keeps the edited row selected (when it's shown)
     }
 
     // ------------------------------------------------------------------ unsaved row changes
@@ -516,6 +581,86 @@ public sealed partial class ModEditorViewModel : ObservableObject
         ConditionsText = "";
         SetNewConditions([]);
         Message = "";
+    }
+
+    // ------------------------------------------------------------------ templates
+
+    /// <summary>Saves the form's values as a named template (templates.json, not the patches DB).</summary>
+    [RelayCommand]
+    private void SaveAsTemplate()
+    {
+        var input = BuildInput(out var error, out var newConditions);
+        if (input == null) { Show("Can't save as a template yet:\n" + error, isError: true); return; }
+
+        var suggested = Efficacy?.Name ?? "";
+        var name = _dialogs.AskText("Save as template", "Template name (e.g. \"Guard – whole battle\"):", suggested);
+        if (name == null) return;
+        if (name.Trim().Length == 0) { Show("Give the template a name.", isError: true); return; }
+
+        try
+        {
+            var store = _services.Templates;
+            if (store.Find(name) is { } existing &&
+                !_dialogs.Confirm($"There's already a template called \"{existing.Name}\". Replace it?", "Save as template"))
+                return;
+            var template = PassiveTemplate.FromForm(name, input, newConditions, ModId, Db.FindCondition, SystemClock.Instance.Timestamp());
+            store.Save(template);
+            Show($"Saved template \"{template.Name}\".", isError: false);
+        }
+        catch (Exception ex) when (ex is TemplateException or IOException or UnauthorizedAccessException)
+        {
+            Show(ex.Message, isError: true);
+        }
+    }
+
+    /// <summary>Opens the templates list; loading one fills the form.</summary>
+    [RelayCommand]
+    private void LoadTemplate()
+    {
+        var list = new TemplatesViewModel(_services, _dialogs);
+        if (!_dialogs.ShowTemplates(list) || list.Result is not { } template) return;
+        LoadTemplate(template);
+    }
+
+    /// <summary>
+    /// Fills the form from a template (asking first if the edited row has unsaved changes). Nothing is
+    /// written until Add / Save changes. The template's own conditions become this mod's new conditions
+    /// (or reuse an identical one the mod already has); built-in ones keep their IDs. Codes no longer in
+    /// the codes files still load and show as "not in the codes file".
+    /// </summary>
+    public void LoadTemplate(PassiveTemplate template)
+    {
+        if (!ConfirmDiscardRowChanges()) return;
+
+        (string Text, IReadOnlyList<CausalityInput> New) conditions;
+        try
+        {
+            conditions = template.ConditionsFor(Db.GetModConditions(ModId));
+        }
+        catch (Exception ex) when (ex is TemplateException or ConditionFormatException)
+        {
+            Show($"Template \"{template.Name}\" has unreadable conditions: {ex.Message}", isError: true);
+            return;
+        }
+
+        ExecTimingId = template.ExecTimingType;
+        EfficacyId = template.EfficacyType;
+        TargetId = template.TargetType;
+        CalcOptionId = template.CalcOption;
+        SubTargetText = template.SubTargetTypeSetId.ToString(CultureInfo.InvariantCulture);
+        EffectIdText = template.PassiveSkillEffectId?.ToString(CultureInfo.InvariantCulture) ?? "";
+        TurnText = template.Turn.ToString(CultureInfo.InvariantCulture);
+        IsOnce = template.IsOnce;
+        ProbabilityText = template.Probability.ToString(CultureInfo.InvariantCulture);
+        EffValue1Text = template.EffValue1.ToString(CultureInfo.InvariantCulture);
+        EffValue2Text = template.EffValue2.ToString(CultureInfo.InvariantCulture);
+        EffValue3Text = template.EffValue3.ToString(CultureInfo.InvariantCulture);
+        EfficacyValuesText = string.IsNullOrWhiteSpace(template.EfficacyValues) ? "{}" : template.EfficacyValues;
+        _newConditions = [.. conditions.New];          // before the text, so the preview sees both
+        ConditionsText = conditions.Text;
+        SetNewConditions(conditions.New);
+
+        Show($"Loaded template \"{template.Name}\" – click {(IsEditing ? "Save changes" : "Add")} to write it.", isError: false);
     }
 
     /// <summary>Stop editing the selected row; the form's values stay so they can be added as a new row.</summary>

@@ -14,6 +14,12 @@ public interface IDialogService
 
     /// <summary>Shows the condition builder; true when its conditions should be used.</summary>
     bool ShowConditionBuilder(ConditionBuilderViewModel builder);
+
+    /// <summary>Asks for a line of text (e.g. a template name); null when cancelled.</summary>
+    string? AskText(string title, string prompt, string initial);
+
+    /// <summary>Shows the templates list (load / rename / delete); true when a template should be loaded.</summary>
+    bool ShowTemplates(TemplatesViewModel templates);
 }
 
 public sealed class WpfDialogService : IDialogService
@@ -35,6 +41,25 @@ public sealed class WpfDialogService : IDialogService
         }
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
+
+    public string? AskText(string title, string prompt, string initial)
+    {
+        var window = new TextPromptWindow(title, prompt, initial) { Owner = ActiveWindow() };
+        return window.ShowDialog() == true ? window.Answer : null;
+    }
+
+    public bool ShowTemplates(TemplatesViewModel templates)
+    {
+        var window = new TemplatesWindow { DataContext = templates, Owner = Application.Current?.MainWindow };
+        void Close(bool load) => window.DialogResult = load;
+        templates.CloseRequested += Close;
+        try { return window.ShowDialog() == true; }
+        finally { templates.CloseRequested -= Close; }
+    }
+
+    /// <summary>The window in front (e.g. the templates list when renaming from it), else the main window.</summary>
+    private static Window? ActiveWindow() =>
+        Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current?.MainWindow;
 
     public bool ShowConditionBuilder(ConditionBuilderViewModel builder)
     {
