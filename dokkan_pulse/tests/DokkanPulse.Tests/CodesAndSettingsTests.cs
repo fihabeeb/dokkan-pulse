@@ -299,8 +299,8 @@ public sealed class CodesAndSettingsTests : IDisposable
     [Fact]
     public void Settings_screen_shows_the_version()
     {
-        Assert.Equal("Dokkan Pulse 1.0.0", SettingsViewModel.VersionText);
-        Assert.Equal(new Version(1, 0, 0, 0), typeof(SettingsViewModel).Assembly.GetName().Version);
+        Assert.Equal("Dokkan Pulse 2.0.0", SettingsViewModel.VersionText);
+        Assert.Equal(new Version(2, 0, 0, 0), typeof(SettingsViewModel).Assembly.GetName().Version);
     }
 
     [Fact]

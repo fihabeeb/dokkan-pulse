@@ -1,7 +1,8 @@
-# How to use Dokkan Pulse (V1)
+# How to use Dokkan Pulse (V2)
 
-Dokkan Pulse adds and edits passive skills in your patches database (`mine 2.sqlite`). It reads the game
-database only to look things up and never changes it.
+Dokkan Pulse builds whole characters in your patches database (`mine 2.sqlite`): the cards, categories,
+leader skill, Super Attacks, active skill and passive skills. It reads the game database only to look
+things up and never changes it.
 
 ## Starting the app
 
@@ -49,10 +50,38 @@ The start screen lists your mods. Type in the search box to filter by name or mo
     default 12-Ki SA on the Super Attacks tab.
   - **Passive only** – just the mod and its passive set (as in V1).
 - **Open** a mod to edit it. **← Mods** goes back.
+- **Delete mod…** (under the mod ID in the editor) deletes the whole mod. It asks first, naming the mod
+  and listing what goes: its cards, category rows, Super Attacks (effects and card rows), leader skill,
+  active skill (and card row), its own ultimate special, its passive set (rows and relations), its own
+  conditions, and its entry in the app's list. It's one save with a backup first. Rows that aren't the
+  mod's, and the game's built-in conditions, are never touched. An own condition or ultimate special that
+  something outside the mod still uses is kept, and the question says so.
+
+## The editor's tabs
+
+Every tab saves only its own rows, makes a backup first, and asks before deleting. The panel on the right
+explains the field you're in. Every ID is picked by the app from the mod's ID.
+
+- **Card** – both cards (base `<mod>0` and awakened `<mod>1`): identity, element, links, stats and the
+  rest of the card columns. **Save card changes**, **Revert**, **Remove cards**. With no cards yet, it
+  makes them (TUR or LR, element, character, card identity).
+- **Categories** – the categories on both cards: add, remove, reorder (↑ / ↓ or drag), then save.
+- **Leader Skill** – the leader skill set (name, description) and its rows (timing, target, sub-target,
+  effect, the values). **Remove leader skill** deletes the set and its rows.
+- **Super Attacks** – one entry per SA: the SA (name, multiplier, Lv bonus, description), its card rows
+  (style, Ki to launch, animation, bonuses, conditions) and its effects. **+ Add SA** starts the next one
+  (12 Ki first, then 18 Ki Hyper). **Delete SA** removes the SA, its effects and its card rows.
+- **Active Skill** – the active skill (name, texts, turn, uses, attack, animation, conditions), the mod's
+  own ultimate special if wanted, and its effects. The card row goes on the awakened card automatically.
+  **Remove active skill** deletes it (and asks separately about the own ultimate special).
+- **Passive** – the passive rows, as below.
+
+Conditions on every tab use the same **Builder…** (see *Conditions and the builder*). Conditions a tab
+made are deleted with its row when nothing else uses them.
 
 ## Passives (rows)
 
-The form at the top of the editor is one passive row, in four parts:
+The form at the top of the Passive tab is one passive row, in four parts:
 
 - **When** – timing, turns, chance, once only;
 - **Who** – target, sub-target set;
@@ -166,13 +195,17 @@ Other options:
 
 ## After the app: getting mods into the game
 
-V1 doesn't do these steps. Do them as before:
+The app doesn't do these steps. Do them as before:
 
 1. **Close Dokkan Pulse** (or at least don't save while exporting).
 2. **DB Browser for SQLite:** open `mine 2.sqlite` and export it to an SQL file
    (File → Export → Database to SQL file).
 3. **Format:** run your usual formatting script on the exported SQL.
 4. **Patcher:** give the formatted SQL file to the patcher.
+
+Everything the app writes to the patches DB ends up in the export: the passive rows and conditions, and
+since V2 also the cards, categories, Super Attacks (`special_sets`, `specials`, `card_specials`), leader
+skill and active skill rows (with `card_active_skills` and any own ultimate special).
 
 The app keeps its own data (mods list, templates, settings) in `app_data\`, outside the DB, so it never
 ends up in the SQL export.

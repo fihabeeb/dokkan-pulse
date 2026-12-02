@@ -23,6 +23,9 @@
                 <StackPanel Margin="{StaticResource Right16}">
                     <Button Content="← Mods" Command="{Binding BackCommand}" HorizontalAlignment="Left" Margin="{StaticResource Below8}" />
                     <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
+                    <Button Content="Delete mod…" Command="{Binding DeleteModCommand}" Style="{StaticResource DangerButton}"
+                            HorizontalAlignment="Left" Margin="{StaticResource Above8}"
+                            ToolTip="Delete the whole mod: every row it owns in the patches DB and its entry in the app (asks first; a backup is made)" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="{StaticResource Right16}">
                     <TextBlock Text="Passive name (every row's name)" Style="{StaticResource FieldHeading}" />

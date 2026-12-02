@@ -176,6 +176,40 @@ public sealed partial class ModEditorViewModel : ObservableObject
         _back();
     }
 
+    /// <summary>
+    /// Deletes the whole mod after asking (naming the mod and what goes): every row it owns in the V1 and V2
+    /// tables, in one save with a backup first, and its mods.json entry. Then back to the mods list.
+    /// </summary>
+    [RelayCommand]
+    private void DeleteMod()
+    {
+        ModOwnedRows owned;
+        try { owned = Db.GetOwnedRows(ModId); }
+        catch (PatchDbException ex) { _dialogs.Error(ex.Message); return; }
+
+        var name = !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName.Trim() : PassiveName.Trim();
+        var kept = new List<string>();
+        if (owned.KeptConditions.Count > 0)
+            kept.Add($"Kept: condition(s) {string.Join(", ", owned.KeptConditions)}, still used by rows outside this mod.");
+        if (owned.KeptUltimateSpecial)
+            kept.Add($"Kept: ultimate special {ModId}, still used by another active skill.");
+        var message = $"Delete mod {ModId} \"{name}\"?\n\nThis removes {owned.Rows.Count} rows: {owned.Text}, and the mod's entry in the app's list." +
+                      (kept.Count > 0 ? "\n\n" + string.Join("\n", kept) : "") +
+                      "\n\nRows not owned by this mod and built-in conditions aren't touched. A backup is made first.";
+        if (!_dialogs.Confirm(message, "Delete mod")) return;
+
+        try
+        {
+            Db.DeleteMod(ModId);
+        }
+        catch (PatchDbException ex)
+        {
+            _dialogs.Error(ex.Message);
+            return;
+        }
+        _back();
+    }
+
     // ------------------------------------------------------------------ passive form
 
     [ObservableProperty] public partial long? ExecTimingId { get; set; }

@@ -46,6 +46,13 @@ public sealed class ModStore(string filePath)
         Save(mods);
     }
 
+    /// <summary>Takes a mod off the list (Delete mod).</summary>
+    public void Remove(long modId)
+    {
+        var mods = Load().ToList();
+        if (mods.RemoveAll(m => m.ModId == modId) > 0) Save(mods);
+    }
+
     private void Save(List<ModInfo> mods)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
