@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -61,6 +61,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         Categories = new CategoriesEditorViewModel(services, modId, () => SelectedTab = CardTab);
         Leader = new LeaderSkillEditorViewModel(services, dialogs, modId);
         SuperAttacks = new SuperAttacksEditorViewModel(services, dialogs, modId, () => SelectedTab = CardTab);
+        Active = new ActiveSkillEditorViewModel(services, dialogs, modId, () => SelectedTab = CardTab);
         // Leader skill created or removed: the Card tab's "not made yet" note follows.
         Leader.PropertyChanged += (_, e) =>
         {
@@ -72,6 +73,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
             if (e.PropertyName != nameof(CardEditorViewModel.HasCards)) return;
             Categories.Refresh();
             SuperAttacks.Refresh();
+            Active.Refresh();
         };
     }
 
@@ -88,7 +90,11 @@ public sealed partial class ModEditorViewModel : ObservableObject
     public const int CategoriesTab = 1;
     public const int LeaderTab = 2;
     public const int SuperAttacksTab = 3;
-    public const int PassiveTab = 4;
+    public const int ActiveTab = 4;
+    public const int PassiveTab = 5;
+
+    /// <summary>The Active Skill tab (active_skill_sets, active_skills, card_active_skills).</summary>
+    public ActiveSkillEditorViewModel Active { get; }
 
     /// <summary>The Super Attacks tab (special_sets, specials, card_specials).</summary>
     public SuperAttacksEditorViewModel SuperAttacks { get; }
@@ -151,6 +157,8 @@ public sealed partial class ModEditorViewModel : ObservableObject
         if (Categories.HasUnsavedChanges && !_dialogs.Confirm("The categories have unsaved changes (Categories tab). Leave anyway?", "Unsaved changes"))
             return;
         if (Leader.HasUnsavedChanges && !_dialogs.Confirm("The leader skill has unsaved changes (Leader Skill tab). Leave anyway?", "Unsaved changes"))
+            return;
+        if (Active.HasUnsavedChanges && !_dialogs.Confirm("The active skill has unsaved changes (Active Skill tab). Leave anyway?", "Unsaved changes"))
             return;
         if (SuperAttacks.HasUnsavedChanges && !_dialogs.Confirm("The Super Attacks have unsaved changes (Super Attacks tab). Leave anyway?", "Unsaved changes"))
             return;

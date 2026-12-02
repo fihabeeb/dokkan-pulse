@@ -350,7 +350,7 @@ public sealed class SuperAttacksTabTests : IDisposable
     {
         var editor = NewModEditor(cards: false);
         Assert.Equal(3, ModEditorViewModel.SuperAttacksTab);
-        Assert.Equal(4, ModEditorViewModel.PassiveTab);
+        Assert.Equal(5, ModEditorViewModel.PassiveTab);
         var sa = editor.SuperAttacks;
         Assert.True(sa.HasNoCards);
         editor.SelectedTab = ModEditorViewModel.SuperAttacksTab;

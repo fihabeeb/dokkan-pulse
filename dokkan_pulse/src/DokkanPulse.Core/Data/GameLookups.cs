@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 namespace DokkanPulse.Core.Data;
 
@@ -103,7 +103,8 @@ public sealed class LookupList : IPickList
             [LookupKind.CardUniqueInfo] = ("card_unique_infos", "SELECT id, name, '' FROM card_unique_infos"),
             [LookupKind.LinkSkill] = ("link_skills", "SELECT id, name, description FROM link_skills"),
             [LookupKind.CardCategory] = ("card_categories", "SELECT id, name, '' FROM card_categories"),
-            [LookupKind.UltimateSpecial] = ("ultimate_specials", "SELECT id, name, description FROM ultimate_specials"),
+            // The active skill's attack: name with its multiplier, e.g. "For Goku (Youth) (×650)".
+            [LookupKind.UltimateSpecial] = ("ultimate_specials", "SELECT id, name || ' (×' || increase_rate || ')', description FROM ultimate_specials"),
             // SA animations have no name: show the script name and the card whose cut-in they use.
             [LookupKind.SpecialView] = ("special_views",
                 "SELECT id, script_name, CASE WHEN cut_in_card_id IS NULL THEN '' ELSE 'cut-in card ' || cut_in_card_id END FROM special_views"),
