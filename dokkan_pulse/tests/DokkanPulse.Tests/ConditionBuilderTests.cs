@@ -213,9 +213,12 @@ public sealed class ConditionBuilderTests : IDisposable
         Assert.Equal(created.CreatedAt, created.UpdatedAt);
         Assert.Equal($"{{\"source\": \"{mod}\", \"compiled\": {mod}}}", Db.GetPassive(mod)!.CausalityConditions);
 
-        // The form now shows the real ID, so adding a similar row reuses the condition.
-        Assert.Equal(mod.ToString(), vm.ConditionsText);
+        // The form went back to the defaults; Copy to new shows the real ID, so a similar row reuses the condition.
+        Assert.Equal("", vm.ConditionsText);
         Assert.Empty(vm.NewConditions);
+        vm.SelectedRow = vm.Rows[0];
+        vm.NewFromThisCommand.Execute(null);
+        Assert.Equal(mod.ToString(), vm.ConditionsText);
         vm.AddNewCommand.Execute(null);
         Assert.Single(Db.GetModConditions(mod));
     }
@@ -463,6 +466,7 @@ public sealed class ConditionBuilderTests : IDisposable
         var mod = vm.ModId;
         InBuilder(vm, b => AddNew(b, 1, 50));
         vm.AddNewCommand.Execute(null);
+        vm.ConditionsText = mod.ToString();                      // the form went back to the defaults
         InBuilder(vm, b => { AddBuiltIn(b, 2122); AddNew(b, 2, 70); });
 
         vm.FocusField(ModEditorViewModel.FieldConditions);

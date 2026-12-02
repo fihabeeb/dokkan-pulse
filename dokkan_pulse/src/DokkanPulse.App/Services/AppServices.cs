@@ -53,6 +53,16 @@ public sealed class AppServices
     /// <summary>Things that stop parts of the app working (missing files etc.), for the banner.</summary>
     public IReadOnlyList<string> Problems => _problems;
 
+    /// <summary>A one-off message for the mods list (e.g. the 2.0.1 effect-ID fix); <see cref="TakeNotice"/> clears it.</summary>
+    public string? Notice { get; private set; }
+
+    public string? TakeNotice()
+    {
+        var n = Notice;
+        Notice = null;
+        return n;
+    }
+
     public bool IsSandbox => _options.Sandbox != null;
     public string PatchDbPath => _options.PatchDb ?? Settings.PatchDbPath;
     public string GameDbPath => _options.GameDb ?? Settings.GameDbPath;
@@ -169,6 +179,25 @@ public sealed class AppServices
             {
                 _problems.Add($"Patches DB: {ex.Message}");
             }
+        }
+        if (Db != null) FixZeroEffectIds(Db);
+    }
+
+    /// <summary>
+    /// 2.0.1, once: passive_skill_effect_id 0 → NULL in the app's own mods (one save with a backup). After it,
+    /// the app never writes 0 again, so later opens find nothing and change nothing.
+    /// </summary>
+    private void FixZeroEffectIds(PatchDb db)
+    {
+        try
+        {
+            var n = db.FixZeroEffectIds();
+            if (n > 0)
+                Notice = $"Fixed {n} passive row{(n == 1 ? "" : "s")} in your mods: passive_skill_effect_id 0 is now empty (NULL = no intro effect). A backup was made first.";
+        }
+        catch (Exception ex) when (ex is PatchDbException or IOException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            _problems.Add($"Patches DB: couldn't change passive_skill_effect_id 0 to NULL in your mods: {ex.Message}");
         }
     }
 }

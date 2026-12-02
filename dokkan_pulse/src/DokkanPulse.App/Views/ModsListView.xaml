@@ -36,6 +36,7 @@
                     <TextBlock Text="Your mods" Style="{StaticResource PageTitle}" />
                     <TextBlock Style="{StaticResource Caption}"
                                Text="Only mods created in the app are listed. Mods made before the app stay in the DB untouched." />
+                    <c:StatusToast Message="{Binding Notice}" IsError="False" HorizontalAlignment="Left" Margin="{StaticResource Above8}" />
                 </StackPanel>
             </DockPanel>
 

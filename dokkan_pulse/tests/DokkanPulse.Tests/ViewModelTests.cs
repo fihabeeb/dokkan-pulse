@@ -217,6 +217,7 @@ public sealed class ViewModelTests : IDisposable
     public void Missing_or_bad_fields_are_explained_and_nothing_is_written()
     {
         var vm = NewModEditor();
+        vm.ExecTimingId = null;                           // emptied by hand (the form starts at 1)
         vm.TurnText = "abc";
         vm.EfficacyValuesText = "{oops";
         vm.ConditionsText = "1|2&3";
@@ -364,6 +365,7 @@ public sealed class ViewModelTests : IDisposable
         var vm = NewModEditor();
         FillGuard(vm);
         vm.AddNewCommand.Execute(null);
+        FillGuard(vm);                                    // the form went back to the defaults
         vm.EffValue1Text = "5";
         vm.AddNewCommand.Execute(null);
         vm.SelectedRow = vm.Rows[0];

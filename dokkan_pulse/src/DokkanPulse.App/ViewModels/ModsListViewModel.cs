@@ -42,8 +42,13 @@ public sealed partial class ModsListViewModel : ObservableObject
         _dialogs = dialogs;
         _open = open;
         _openNew = openNew;
+        Notice = services.TakeNotice() ?? "";
         Load();
     }
+
+    /// <summary>A one-off message from opening the DB (the 2.0.1 effect-ID fix).</summary>
+    [ObservableProperty]
+    public partial string Notice { get; set; } = "";
 
     public bool CanUseDb => _services.Db != null;
 

@@ -676,6 +676,10 @@ public sealed partial class PatchDb
                 v = c.NotNull ? c.Default ?? (v == null ? null : "") : null;
             row[c.Name] = v;
         }
+        // 2.0.1: no intro effect is NULL, never 0.
+        if (table == "passive_skills" && row.TryGetValue("passive_skill_effect_id", out var effect) &&
+            Convert.ToString(effect, CultureInfo.InvariantCulture) == "0")
+            row["passive_skill_effect_id"] = null;
         return row;
     }
 

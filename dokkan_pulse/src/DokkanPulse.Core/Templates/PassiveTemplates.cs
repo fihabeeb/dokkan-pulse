@@ -30,7 +30,8 @@ public sealed class PassiveTemplate
     public long EfficacyType { get; set; }
     public long TargetType { get; set; }
     public long SubTargetTypeSetId { get; set; }
-    public long? PassiveSkillEffectId { get; set; }
+    /// <summary>0 means none: kept as null (2.0.1).</summary>
+    public long? PassiveSkillEffectId { get; set => field = value is 0 ? null : value; }
     public long CalcOption { get; set; }
     public long Turn { get; set; }
     public bool IsOnce { get; set; }

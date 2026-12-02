@@ -91,11 +91,21 @@ The form at the top of the Passive tab is one passive row, in four parts:
 Dropdowns can be searched by number or by name. The panel on the right explains the chosen effect and
 what each value means.
 
-- **Add as new row** – adds the form as a new passive. The app picks the ID.
+A new form starts with the defaults: **When it triggers** 1, **Who it affects** 1, **How it's
+calculated** 2, chance 100, values 0, `efficacy_values` `{}`, no conditions.
+
+- **Add as new row** – adds the form as a new passive. The app picks the ID. The form then goes back to
+  the defaults for the next row.
 - Click a row in the table to edit it, then **Save changes**.
-- **Copy to new** – starts a new row from the selected one.
+- **Copy to new** – starts a new row from the selected one (the way to add several similar rows).
 - **Delete row** – asks first.
-- **Clear** – empties the form.
+- **Clear** – puts the form back to the defaults.
+- Changing the **Effect** (`efficacy_type`) by hand resets `eff_value1`–`3` to 0 and `efficacy_values` to
+  `{}`. Loading a row or a template keeps their values.
+- **Effect ID (intros)** (`passive_skill_effect_id`): leave it empty for none. Empty or 0 is saved as
+  NULL, never 0. (The first time 2.0.1 opens a patches DB, rows in your mods that still have 0 are changed
+  to NULL in one save with a backup, and the mods list says how many. Mods made before the app aren't
+  touched.)
 
 Every save or delete makes a backup first (see *Backups*).
 
@@ -106,7 +116,7 @@ Shortcuts in the editor:
 
 | Shortcut | Does |
 |---|---|
-| Ctrl+S | Save changes (or add, for a new row) |
+| Ctrl+S | Save changes (or add, for a new row; the form then goes back to the defaults) |
 | Ctrl+Enter | Add as new row |
 | Ctrl+N | Clear the form |
 | Ctrl+B | Open the condition builder |

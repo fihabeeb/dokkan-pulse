@@ -274,8 +274,11 @@ public sealed class CodesAndSettingsTests : IDisposable
         Assert.Equal(2, _services.BackupCount);
 
         var editor = NewModEditor("Backups");
-        editor.ExecTimingId = 1; editor.EfficacyId = 78; editor.TargetId = 1; editor.CalcOptionId = 0;
-        for (var i = 0; i < 4; i++) editor.AddNewCommand.Execute(null);
+        for (var i = 0; i < 4; i++)
+        {
+            editor.ExecTimingId = 1; editor.EfficacyId = 78; editor.TargetId = 1; editor.CalcOptionId = 0;
+            editor.AddNewCommand.Execute(null);
+        }
         Assert.Equal(4, editor.Rows.Count);
         var name = Path.GetFileNameWithoutExtension(_patchCopy);
         Assert.Equal(2, Directory.GetFiles(_services.BackupsFolder, name + "*.sqlite").Length);
@@ -299,8 +302,8 @@ public sealed class CodesAndSettingsTests : IDisposable
     [Fact]
     public void Settings_screen_shows_the_version()
     {
-        Assert.Equal("Dokkan Pulse 2.0.0", SettingsViewModel.VersionText);
-        Assert.Equal(new Version(2, 0, 0, 0), typeof(SettingsViewModel).Assembly.GetName().Version);
+        Assert.Equal("Dokkan Pulse 2.0.1", SettingsViewModel.VersionText);
+        Assert.Equal(new Version(2, 0, 1, 0), typeof(SettingsViewModel).Assembly.GetName().Version);
     }
 
     [Fact]

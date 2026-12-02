@@ -15,11 +15,13 @@ public sealed record PassiveSkillSet(
 /// </summary>
 public sealed record PassiveInput
 {
+    /// <summary>The intro effect; 0 means none and is stored as NULL (2.0.1).</summary>
+    public long? PassiveSkillEffectId { get; init => field = value is 0 ? null : value; }
+
     public long ExecTimingType { get; init; }
     public long EfficacyType { get; init; }
     public long TargetType { get; init; }
     public long SubTargetTypeSetId { get; init; }
-    public long? PassiveSkillEffectId { get; init; }
     public long CalcOption { get; init; }
     public long Turn { get; init; }
     public bool IsOnce { get; init; }

@@ -212,10 +212,13 @@ public sealed partial class ModEditorViewModel : ObservableObject
 
     // ------------------------------------------------------------------ passive form
 
-    [ObservableProperty] public partial long? ExecTimingId { get; set; }
+    /// <summary>The empty form's defaults (2.0.1): timing 1, target 1, calc 2.</summary>
+    public const long DefaultExecTiming = 1, DefaultTarget = 1, DefaultCalcOption = 2;
+
+    [ObservableProperty] public partial long? ExecTimingId { get; set; } = DefaultExecTiming;
     [ObservableProperty] public partial long? EfficacyId { get; set; }
-    [ObservableProperty] public partial long? TargetId { get; set; }
-    [ObservableProperty] public partial long? CalcOptionId { get; set; } = 0;
+    [ObservableProperty] public partial long? TargetId { get; set; } = DefaultTarget;
+    [ObservableProperty] public partial long? CalcOptionId { get; set; } = DefaultCalcOption;
     [ObservableProperty] public partial string SubTargetText { get; set; } = "0";
     [ObservableProperty] public partial string EffectIdText { get; set; } = "";
     [ObservableProperty] public partial string TurnText { get; set; } = "1";
@@ -244,6 +247,19 @@ public sealed partial class ModEditorViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ConditionsPreview));
         FieldChanged(FieldConditions);
+    }
+
+    /// <summary>True while a row, a template or the defaults are put into the form: their values stay.</summary>
+    private bool _fillingForm;
+
+    partial void OnEfficacyIdChanged(long? oldValue, long? newValue)
+    {
+        // Changing the effect by hand starts its values afresh (2.0.1).
+        if (!_fillingForm && oldValue != newValue)
+        {
+            EffValue1Text = EffValue2Text = EffValue3Text = "0";
+            EfficacyValuesText = "{}";
+        }
     }
 
     partial void OnEfficacyIdChanged(long? value)
@@ -503,13 +519,22 @@ public sealed partial class ModEditorViewModel : ObservableObject
 
     private void LoadForm(PassiveRow p)
     {
+        _fillingForm = true;
+        try { FillForm(p); }
+        finally { _fillingForm = false; }
+        LoadConditions(p);
+        _savedForm = CurrentForm();
+    }
+
+    private void FillForm(PassiveRow p)
+    {
         EditingId = p.Id;
         ExecTimingId = p.ExecTimingType;
         EfficacyId = p.EfficacyType;
         TargetId = p.TargetType;
         CalcOptionId = p.CalcOption;
         SubTargetText = p.SubTargetTypeSetId.ToString(CultureInfo.InvariantCulture);
-        EffectIdText = p.PassiveSkillEffectId?.ToString(CultureInfo.InvariantCulture) ?? "";
+        EffectIdText = EffectIdShown(p.PassiveSkillEffectId);
         TurnText = p.Turn.ToString(CultureInfo.InvariantCulture);
         IsOnce = p.IsOnce;
         ProbabilityText = p.Probability.ToString(CultureInfo.InvariantCulture);
@@ -517,9 +542,10 @@ public sealed partial class ModEditorViewModel : ObservableObject
         EffValue2Text = p.EffValue2.ToString(CultureInfo.InvariantCulture);
         EffValue3Text = p.EffValue3.ToString(CultureInfo.InvariantCulture);
         EfficacyValuesText = p.EfficacyValues ?? "{}";
-        LoadConditions(p);
-        _savedForm = CurrentForm();
     }
+
+    /// <summary>passive_skill_effect_id in the form: none (NULL, or an old 0) is an empty box.</summary>
+    private static string EffectIdShown(long? id) => id is null or 0 ? "" : id.Value.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The row's saved conditions into the form (real IDs; no new ones pending).</summary>
     private void LoadConditions(PassiveRow p)
@@ -571,6 +597,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
             TargetType = Required(TargetId, "target_type"),
             CalcOption = Required(CalcOptionId, "calc_option"),
             SubTargetTypeSetId = Number(SubTargetText, "sub_target_type_set_id"),
+            // 0 / empty = no intro effect = NULL (PassiveInput turns 0 into null)
             PassiveSkillEffectId = string.IsNullOrWhiteSpace(EffectIdText) ? null : Number(EffectIdText, "passive_skill_effect_id"),
             Turn = Number(TurnText, "turn"),
             IsOnce = IsOnce,
@@ -606,11 +633,9 @@ public sealed partial class ModEditorViewModel : ObservableObject
         PassiveRow? added = null;
         if (Run(() => added = Db.AddPassive(ModId, input, newConditions), ""))
         {
-            EditingId = null;
-            // New conditions now exist: show their real IDs, so adding a similar row reuses them.
-            LoadConditions(added!);
+            // 2.0.1: back to the defaults for the next row (Copy to new makes a similar one).
+            ResetForm();
             LoadRows();
-            // The form keeps its values, so similar rows can be added quickly.
             Show($"Added passive {added!.Id}.", isError: false);
         }
     }
@@ -658,17 +683,26 @@ public sealed partial class ModEditorViewModel : ObservableObject
         }
     }
 
-    /// <summary>Back to a blank "new passive" form.</summary>
+    /// <summary>Back to a "new passive" form with the defaults.</summary>
     [RelayCommand]
     private void Clear()
     {
         if (!ConfirmDiscardRowChanges()) return;
+        ResetForm();
+        Message = "";
+    }
+
+    /// <summary>The new-passive form with the defaults: timing 1, target 1, calc 2, chance 100, values 0, no conditions.</summary>
+    private void ResetForm()
+    {
         SelectInternally(null);
         EditingId = null;
-        ExecTimingId = null;
-        EfficacyId = null;
-        TargetId = null;
-        CalcOptionId = 0;
+        _fillingForm = true;
+        try { EfficacyId = null; }
+        finally { _fillingForm = false; }
+        ExecTimingId = DefaultExecTiming;
+        TargetId = DefaultTarget;
+        CalcOptionId = DefaultCalcOption;
         SubTargetText = "0";
         EffectIdText = "";
         TurnText = "1";
@@ -678,7 +712,6 @@ public sealed partial class ModEditorViewModel : ObservableObject
         EfficacyValuesText = "{}";
         ConditionsText = "";
         SetNewConditions([]);
-        Message = "";
     }
 
     // ------------------------------------------------------------------ templates
@@ -742,11 +775,13 @@ public sealed partial class ModEditorViewModel : ObservableObject
         }
 
         ExecTimingId = template.ExecTimingType;
-        EfficacyId = template.EfficacyType;
+        _fillingForm = true;
+        try { EfficacyId = template.EfficacyType; }       // the template's values stay
+        finally { _fillingForm = false; }
         TargetId = template.TargetType;
         CalcOptionId = template.CalcOption;
         SubTargetText = template.SubTargetTypeSetId.ToString(CultureInfo.InvariantCulture);
-        EffectIdText = template.PassiveSkillEffectId?.ToString(CultureInfo.InvariantCulture) ?? "";
+        EffectIdText = EffectIdShown(template.PassiveSkillEffectId);
         TurnText = template.Turn.ToString(CultureInfo.InvariantCulture);
         IsOnce = template.IsOnce;
         ProbabilityText = template.Probability.ToString(CultureInfo.InvariantCulture);

@@ -276,8 +276,8 @@ public sealed class TemplateEditorTests : IDisposable
     {
         var vm = NewModEditor("Ask First");
         FillGuard(vm);
-        vm.AddNewCommand.Execute(null);
         SaveTemplate(vm, "Plain guard");
+        vm.AddNewCommand.Execute(null);
         vm.SelectedRow = vm.Rows[0];
         vm.EffValue1Text = "42";                                // unsaved edit
 
