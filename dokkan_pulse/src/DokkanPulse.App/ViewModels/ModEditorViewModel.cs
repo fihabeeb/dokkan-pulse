@@ -80,6 +80,17 @@ public sealed partial class ModEditorViewModel : ObservableObject
     /// <summary>The Card tab (both cards of the mod).</summary>
     public CardEditorViewModel Card { get; }
 
+    /// <summary>
+    /// A mod just made by the New mod form: shows its tab and message; from scratch, the Super Attacks tab
+    /// starts the default 12-Ki SA (V2.5) ready to fill in.
+    /// </summary>
+    public void ShowNewMod(NewModResult result)
+    {
+        SelectedTab = result.Tab;
+        if (!string.IsNullOrEmpty(result.Message)) Card.ShowMessage(result.Message);
+        if (result.StartDefaultSa && SuperAttacks.CanAddDefault) SuperAttacks.AddDefaultSaCommand.Execute(null);
+    }
+
     /// <summary>The Categories tab (both cards' ordered category list).</summary>
     public CategoriesEditorViewModel Categories { get; }
 

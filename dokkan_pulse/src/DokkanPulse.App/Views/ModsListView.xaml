@@ -1,6 +1,7 @@
 <UserControl x:Class="DokkanPulse.App.Views.ModsListView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:DokkanPulse.App.Controls">
     <UserControl.Resources>
         <!-- One mod: a tidy row card -->
         <Style x:Key="ModItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
@@ -95,9 +96,10 @@
         </DockPanel>
 
         <!-- New mod panel -->
-        <Border Grid.Column="1" Width="430" Margin="{StaticResource Left16}" Padding="{StaticResource Pad16}" Style="{StaticResource Card}"
+        <Border Grid.Column="1" Width="450" Margin="{StaticResource Left16}" Padding="{StaticResource Pad16}" Style="{StaticResource Card}"
                 DataContext="{Binding NewMod}" Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
-            <StackPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="{StaticResource Right8}">
                 <TextBlock Text="New mod" Style="{StaticResource SectionTitle}" />
 
                 <TextBlock Text="Mod ID (6 digits)" Style="{StaticResource FieldHeading}" />
@@ -152,8 +154,55 @@
 
                 <TextBlock Text="In-game description (itemized_description)" Style="{StaticResource FieldHeading}" />
                 <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Margin="{StaticResource Below12}"
-                         AcceptsReturn="True" TextWrapping="Wrap" Height="150" VerticalContentAlignment="Top"
+                         AcceptsReturn="True" TextWrapping="Wrap" Height="110" VerticalContentAlignment="Top"
                          VerticalScrollBarVisibility="Auto" />
+
+                <!-- How to start -->
+                <TextBlock Text="How to start" Style="{StaticResource FieldHeading}" />
+                <StackPanel Margin="{StaticResource Below8}">
+                    <RadioButton GroupName="NewModStart" IsChecked="{Binding IsCopyOfficial}" Content="Copy an official card (game DB)"
+                                 AutomationProperties.Name="Copy an official card" Margin="{StaticResource Below4}" />
+                    <RadioButton GroupName="NewModStart" IsChecked="{Binding IsCopyMine}" Content="Copy one of my mods / cards (patches DB)"
+                                 AutomationProperties.Name="Copy one of my mods" Margin="{StaticResource Below4}" />
+                    <RadioButton GroupName="NewModStart" IsChecked="{Binding IsFromScratch}" Content="From scratch (TUR / LR)"
+                                 AutomationProperties.Name="From scratch" Margin="{StaticResource Below4}" />
+                    <RadioButton GroupName="NewModStart" IsChecked="{Binding IsPassiveOnly}" Content="Passive only (just the mod and its passive set)"
+                                 AutomationProperties.Name="Passive only" />
+                </StackPanel>
+
+                <!-- Copy: pick the card -->
+                <StackPanel Margin="{StaticResource Below12}" Visibility="{Binding IsCopy, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Card to copy (name, ID; either card of a pair copies both)" Style="{StaticResource FieldHeading}" />
+                    <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CopyList}" SelectedId="{Binding SourceCardId}"
+                                  AutomationProperties.Name="Card to copy" />
+                    <TextBlock Text="{Binding SourceDetail}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}"
+                               Visibility="{Binding SourceDetail, Converter={StaticResource EmptyToCollapsed}}" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Above4}"
+                               Text="Both cards, categories, passive, leader skill, Super Attacks and active skill are copied into this mod's own IDs in one save. The source isn't changed." />
+                </StackPanel>
+
+                <!-- From scratch: as the Card tab's Create cards -->
+                <StackPanel Margin="{StaticResource Below12}" Visibility="{Binding IsFromScratch, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal" Margin="{StaticResource Below8}">
+                        <RadioButton Content="TUR" GroupName="NewModRarity" IsChecked="{Binding NewIsTur}" MinWidth="0" Margin="{StaticResource Right16}"
+                                     AutomationProperties.Name="TUR" />
+                        <RadioButton Content="LR" GroupName="NewModRarity" IsChecked="{Binding NewIsLr}" MinWidth="0" AutomationProperties.Name="LR" />
+                    </StackPanel>
+                    <TextBlock Text="Element" Style="{StaticResource FieldHeading}" />
+                    <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Elements}" SelectedId="{Binding NewElementId}"
+                                  AutomationProperties.Name="New element" Margin="{StaticResource Below8}" />
+                    <TextBlock Text="Character" Style="{StaticResource FieldHeading}" />
+                    <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Characters}" SelectedId="{Binding NewCharacterId}"
+                                  AutomationProperties.Name="New character" Margin="{StaticResource Below8}" />
+                    <TextBlock Text="Card identity" Style="{StaticResource FieldHeading}" />
+                    <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CardUniqueInfos}" SelectedId="{Binding NewUniqueInfoId}"
+                                  AutomationProperties.Name="New card identity" Margin="{StaticResource Below8}" />
+                    <TextBlock Text="Card name" Style="{StaticResource FieldHeading}" />
+                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="New card name" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Above4}"
+                               Text="Makes both cards with the TUR / LR defaults, then opens the Card tab; the default 12-Ki SA is ready to fill in." />
+                </StackPanel>
 
                 <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" Margin="{StaticResource Below8}"
                            Visibility="{Binding Error, Converter={StaticResource EmptyToCollapsed}}" />
@@ -162,6 +211,7 @@
                     <Button Content="Cancel" Command="{Binding CancelCommand}" />
                 </StackPanel>
             </StackPanel>
+          </ScrollViewer>
         </Border>
     </Grid>
 </UserControl>

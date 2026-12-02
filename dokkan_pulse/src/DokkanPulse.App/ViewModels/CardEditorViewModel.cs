@@ -412,6 +412,9 @@ public sealed partial class CardEditorViewModel : ObservableObject
     [ObservableProperty] public partial string Message { get; set; } = "";
     [ObservableProperty] public partial bool MessageIsError { get; set; }
 
+    /// <summary>Shows a message on the Card tab (e.g. what a copy wrote).</summary>
+    public void ShowMessage(string message, bool isError = false) => Show(message, isError);
+
     private void Show(string message, bool isError)
     {
         MessageIsError = isError;

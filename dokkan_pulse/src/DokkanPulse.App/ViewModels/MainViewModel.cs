@@ -113,7 +113,14 @@ public sealed partial class MainViewModel : ObservableObject
     public void ShowModsList()
     {
         _returnTo = null;
-        CurrentPage = new ModsListViewModel(Services, _dialogs, OpenMod);
+        CurrentPage = new ModsListViewModel(Services, _dialogs, OpenMod, OpenNewMod);
+    }
+
+    /// <summary>Opens a mod just created, on the tab its start calls for (Card after a copy or from scratch).</summary>
+    public void OpenNewMod(NewModResult result)
+    {
+        OpenMod(result.ModId);
+        if (CurrentPage is ModEditorViewModel editor && editor.ModId == result.ModId) editor.ShowNewMod(result);
     }
 
     public void OpenMod(long modId)

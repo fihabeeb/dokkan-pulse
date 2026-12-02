@@ -40,7 +40,14 @@ Settings also has:
 The start screen lists your mods. Type in the search box to filter by name or mod ID.
 
 - **+ New mod…** creates a mod. The app suggests the next free 6-digit mod ID. Give it a passive name
-  (every row uses it), a display name for the app, and the in-game description.
+  (every row uses it), a display name for the app, and the in-game description. Then choose how to start:
+  - **Copy an official card** / **Copy one of my mods / cards** – search for the card (either card of a
+    pair copies both). Its passive name and description are filled in. Everything the character uses is
+    copied into the new mod's own IDs in one save, and the mod opens on the Card tab with a summary.
+    The source is never changed.
+  - **From scratch** – TUR or LR, element, character, card identity; makes both cards and starts the
+    default 12-Ki SA on the Super Attacks tab.
+  - **Passive only** – just the mod and its passive set (as in V1).
 - **Open** a mod to edit it. **← Mods** goes back.
 
 ## Passives (rows)
