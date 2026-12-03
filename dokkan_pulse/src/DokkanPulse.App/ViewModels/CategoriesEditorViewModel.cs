@@ -50,7 +50,12 @@ public sealed partial class CategoriesEditorViewModel : ObservableObject
 
     [ObservableProperty] public partial bool HasCards { get; private set; }
     public bool HasNoCards => !HasCards;
-    partial void OnHasCardsChanged(bool value) => OnPropertyChanged(nameof(HasNoCards));
+    partial void OnHasCardsChanged(bool value)
+    {
+        OnPropertyChanged(nameof(HasNoCards));
+        ReplaceWithCopiedCommand.NotifyCanExecuteChanged();
+        AddMissingCopiedCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>Shown when the two cards' stored lists differ (older mods): saving writes this one list to both.</summary>
     [ObservableProperty] public partial string DifferNote { get; private set; } = "";
@@ -178,6 +183,96 @@ public sealed partial class CategoriesEditorViewModel : ObservableObject
     private void Move(CategoryEntry? item, int by)
     {
         if (item != null) MoveTo(item, Items.IndexOf(item) + by);
+    }
+
+    // ------------------------------------------------------------------ copy from another card (2.0.2)
+
+    /// <summary>Where the card to copy categories from comes from: an official card or one of mine.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CopyFromOfficial), nameof(CopyFromMine), nameof(CopyList))]
+    public partial CopySource CopyFrom { get; set; } = CopySource.Game;
+
+    public bool CopyFromOfficial { get => CopyFrom == CopySource.Game; set { if (value) CopyFrom = CopySource.Game; } }
+    public bool CopyFromMine { get => CopyFrom == CopySource.Mine; set { if (value) CopyFrom = CopySource.Mine; } }
+
+    private LookupList? _officialCards, _myCards;
+
+    /// <summary>The cards to pick from (same list as New mod's copy: one entry per pair, either card works).</summary>
+    public IPickList? CopyList
+    {
+        get
+        {
+            if (_services.Db == null) return null;
+            try
+            {
+                return CopyFrom == CopySource.Game
+                    ? _services.Game == null ? null : _officialCards ??= Db.CopyableCards(CopySource.Game)
+                    : _myCards ??= Db.CopyableCards(CopySource.Mine);
+            }
+            catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException) { return null; }
+        }
+    }
+
+    partial void OnCopyFromChanged(CopySource value) => CopyCardId = null;
+
+    /// <summary>The card whose categories are shown for copying.</summary>
+    [ObservableProperty] public partial long? CopyCardId { get; set; }
+
+    /// <summary>That card's categories (in its order), or null before a card is picked.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCopyCategories), nameof(CopyCaption), nameof(CopySkippedNote))]
+    [NotifyCanExecuteChangedFor(nameof(ReplaceWithCopiedCommand), nameof(AddMissingCopiedCommand))]
+    public partial CategorySource? CopyCategories { get; private set; }
+
+    public bool HasCopyCategories => CopyCategories != null;
+
+    partial void OnCopyCardIdChanged(long? value)
+    {
+        CopyCategories = null;
+        if (value is not long id || _services.Db == null) return;
+        try { CopyCategories = Db.SourceCategories(CopyFrom, id); }
+        catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException) { Show(ex.Message, isError: true); }
+    }
+
+    /// <summary>"Card 1020310 – 12 categories" (+ the note when the pair's two lists differ).</summary>
+    public string CopyCaption => CopyCategories is not { } src ? ""
+        : (src.Categories.Count == 0 ? $"Card {src.CardId} has no categories." : $"Card {src.CardId} – {Count(src.Categories.Count)}, in its order:")
+          + (src.Note.Length > 0 ? "\n" + src.Note : "");
+
+    /// <summary>The custom IDs that won't be copied, e.g. "Not copied (not official categories): 7777, 438520".</summary>
+    public string CopySkippedNote => CopyCategories is { Skipped.Count: > 0 } src
+        ? $"Not copied (not official categories): {string.Join(", ", src.Skipped)}"
+        : "";
+
+    private static string Count(int n) => n == 1 ? "1 category" : $"{n} categories";
+
+    private bool CanCopy() => HasCards && CopyCategories is { Official.Count: > 0 };
+
+    /// <summary>The list becomes the card's official categories, in its order. Nothing is saved until Save.</summary>
+    [RelayCommand(CanExecute = nameof(CanCopy))]
+    private void ReplaceWithCopied() => ApplyCopy(CategoryCopyMode.Replace);
+
+    /// <summary>Appends the card's official categories that aren't in the list yet, in its order. Nothing is saved until Save.</summary>
+    [RelayCommand(CanExecute = nameof(CanCopy))]
+    private void AddMissingCopied() => ApplyCopy(CategoryCopyMode.AddMissing);
+
+    private void ApplyCopy(CategoryCopyMode mode)
+    {
+        if (CopyCategories is not { } src) return;
+        var before = Items.Select(x => x.Id).ToList();
+        var merged = CategoryCopy.Merge(before, src, mode);
+        Items.Clear();
+        foreach (var id in merged) Items.Add(Entry(id));
+        SelectedItem = null;
+        Changed();
+
+        var what = mode == CategoryCopyMode.Replace
+            ? $"List replaced with {Count(merged.Count)} from card {src.CardId}."
+            : merged.Count == before.Count
+                ? $"Card {src.CardId} has no categories missing from the list."
+                : $"Added {Count(merged.Count - before.Count)} from card {src.CardId}.";
+        var skipped = src.Skipped.Count > 0 ? $" Skipped {string.Join(", ", src.Skipped)} (not official)." : "";
+        Show(what + skipped + (HasUnsavedChanges ? " Not saved yet: click Save categories." : ""), isError: false);
     }
 
     // ------------------------------------------------------------------ save / revert

@@ -29,6 +29,7 @@ public partial class App : Application
 
         var window = new MainWindow { DataContext = new MainViewModel(services, new WpfDialogService()) };
         WindowPlacements.Restore(window, services.Settings.Window);
+        Controls.TableSplit.Store = services;
         window.Closing += (_, _) => services.SaveWindowPlacement(WindowPlacements.Capture(window));
         MainWindow = window;
         window.Show();

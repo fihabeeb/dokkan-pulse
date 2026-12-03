@@ -374,9 +374,10 @@ public sealed class LeaderSkillTabTests : IDisposable
         leader.AddNewCommand.Execute(null);
         Assert.False(leader.MessageIsError, leader.Message);
         Assert.Contains(predicted.ToString(), _services.Db.GetLeaderSkill(editor.ModId)!.CausalityConditions);
-        Assert.Equal(predicted.ToString(), leader.ConditionsText);   // shown with its real ID now
+        Assert.Equal("", leader.ConditionsText);                     // 2.0.2: Add resets the form to the defaults
 
         leader.SelectedRow = leader.Rows[0];
+        Assert.Equal(predicted.ToString(), leader.ConditionsText);   // the saved row shows its real condition ID
         _dialogs.ConfirmAnswer = false;
         leader.DeleteCommand.Execute(null);
         Assert.Single(leader.Rows);

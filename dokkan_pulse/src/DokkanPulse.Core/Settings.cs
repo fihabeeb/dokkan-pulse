@@ -29,6 +29,12 @@ public sealed class AppSettings
     /// <summary>Main window size and position from the last run; null = never saved.</summary>
     public WindowPlacement? Window { get; set; }
 
+    /// <summary>
+    /// 2.0.2: the height of the table under the form on each tab ("passive", "leader", "superAttacks",
+    /// "activeSkill"), as dragged with the handle between them; a tab not in here uses its default.
+    /// </summary>
+    public Dictionary<string, double>? TableHeights { get; set; }
+
     public static AppSettings CreateDefault(AppPaths paths) => new()
     {
         PatchDbPath = paths.DefaultPatchDb,
@@ -109,6 +115,7 @@ public sealed class SettingsStore(AppPaths paths, string? settingsFile = null)
             BackupCount = settings.BackupCount,
             Theme = settings.Theme,
             Window = settings.Window,
+            TableHeights = settings.TableHeights,
         };
         ConvertPaths(onDisk, ToStored);
 

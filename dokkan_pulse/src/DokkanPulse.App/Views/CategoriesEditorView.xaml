@@ -68,19 +68,60 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <!-- ============ Help ============ -->
-            <Border Grid.Column="1" Grid.RowSpan="4" Margin="{StaticResource Left12}" Padding="{StaticResource Pad12}" Style="{StaticResource NoteCard}" VerticalAlignment="Top">
-                <StackPanel>
-                    <TextBlock Text="Categories (card_card_categories)" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" Margin="{StaticResource Below8}" />
-                    <TextBlock TextWrapping="Wrap">
-                        Official categories from the game DB (card_categories), in order. Both cards always get the same list:
-                        one row per card per category, num = the position (1, 2, 3 …).
-                        <LineBreak /><LineBreak />
-                        Reorder with ↑ / ↓ or by dragging. Saving rewrites this mod's category rows, with IDs modID, 1modID, 2modID …
-                        counted across both cards (0 card first). Rows of other cards are never touched.
-                    </TextBlock>
-                </StackPanel>
-            </Border>
+            <!-- ============ Copy from another card (2.0.2) + help ============ -->
+            <StackPanel Grid.Column="1" Grid.RowSpan="4" Margin="{StaticResource Left12}">
+                <Border Style="{StaticResource Card}" Padding="{StaticResource Pad12}" Margin="{StaticResource Below12}">
+                    <StackPanel>
+                        <TextBlock Text="Copy categories from…" Style="{StaticResource SectionTitle}" Margin="{StaticResource Below8}" />
+                        <StackPanel Orientation="Horizontal" Margin="{StaticResource Below8}">
+                            <RadioButton Content="Official card (game DB)" GroupName="CopyCategoriesFrom" IsChecked="{Binding CopyFromOfficial}"
+                                         MinWidth="0" Margin="{StaticResource Right16}" AutomationProperties.Name="Copy categories from an official card" />
+                            <RadioButton Content="My cards (patches DB)" GroupName="CopyCategoriesFrom" IsChecked="{Binding CopyFromMine}"
+                                         MinWidth="0" AutomationProperties.Name="Copy categories from one of my cards" />
+                        </StackPanel>
+                        <TextBlock Text="Card (name or ID; either card of a pair)" Style="{StaticResource FieldHeading}" />
+                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CopyList}" SelectedId="{Binding CopyCardId}"
+                                      AutomationProperties.Name="Card to copy categories from" />
+                        <StackPanel Visibility="{Binding HasCopyCategories, Converter={StaticResource BoolToVisibility}}" Margin="{StaticResource Above8}">
+                            <TextBlock Text="{Binding CopyCaption}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Below4}" />
+                            <ListBox ItemsSource="{Binding CopyCategories.Categories}" MaxHeight="220" Focusable="False"
+                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" AutomationProperties.Name="Categories to copy">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock x:Name="Line" Text="{Binding Display}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Display}" />
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsOfficial}" Value="False">
+                                                <Setter TargetName="Line" Property="Opacity" Value="0.5" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="{Binding CopySkippedNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Above4}"
+                                       Visibility="{Binding CopySkippedNote, Converter={StaticResource EmptyToCollapsed}}" />
+                            <StackPanel Orientation="Horizontal" Margin="{StaticResource Above8}">
+                                <Button Content="Replace my list" Command="{Binding ReplaceWithCopiedCommand}"
+                                        ToolTip="The list becomes this card's official categories, in its order (saved only when you click Save categories)" />
+                                <Button Content="Add the missing ones" Command="{Binding AddMissingCopiedCommand}" Margin="{StaticResource Left8}"
+                                        ToolTip="Append this card's official categories that aren't in the list yet, in its order (saved only when you click Save categories)" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Padding="{StaticResource Pad12}" Style="{StaticResource NoteCard}">
+                    <StackPanel>
+                        <TextBlock Text="Categories (card_card_categories)" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" Margin="{StaticResource Below8}" />
+                        <TextBlock TextWrapping="Wrap">
+                            Official categories from the game DB (card_categories), in order. Both cards always get the same list:
+                            one row per card per category, num = the position (1, 2, 3 …).
+                            <LineBreak /><LineBreak />
+                            Reorder with ↑ / ↓ or by dragging. Saving rewrites this mod's category rows, with IDs modID, 1modID, 2modID …
+                            counted across both cards (0 card first). Rows of other cards are never touched.
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>

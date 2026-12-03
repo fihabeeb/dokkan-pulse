@@ -66,8 +66,10 @@ explains the field you're in. Every ID is picked by the app from the mod's ID.
   rest of the card columns. **Save card changes**, **Revert**, **Remove cards**. With no cards yet, it
   makes them (TUR or LR, element, character, card identity).
 - **Categories** – the categories on both cards: add, remove, reorder (↑ / ↓ or drag), then save.
+  **Copy categories from…** (on the right) takes them from another character (see *Copying categories*).
 - **Leader Skill** – the leader skill set (name, description) and its rows (timing, target, sub-target,
-  effect, the values). **Remove leader skill** deletes the set and its rows.
+  effect, the values). **Remove leader skill** deletes the set and its rows. See *Leader skill rows* for
+  the form's defaults.
 - **Super Attacks** – one entry per SA: the SA (name, multiplier, Lv bonus, description), its card rows
   (style, Ki to launch, animation, bonuses, conditions) and its effects. **+ Add SA** starts the next one
   (12 Ki first, then 18 Ki Hyper). **Delete SA** removes the SA, its effects and its card rows.
@@ -78,6 +80,49 @@ explains the field you're in. Every ID is picked by the app from the mod's ID.
 
 Conditions on every tab use the same **Builder…** (see *Conditions and the builder*). Conditions a tab
 made are deleted with its row when nothing else uses them.
+
+### Making the table taller or shorter
+
+On the **Passive**, **Leader Skill**, **Super Attacks** and **Active Skill** tabs there's a drag handle
+(a short grey bar) between the form and the table. Drag it up for a taller table, down for a shorter
+one. The form scrolls when it doesn't fit. Each tab's height is remembered in `app_data\settings.json`
+for next time. On the Super Attacks and Active Skill tabs the effects table sits under the form, below
+the handle, and appears once the SA / active skill has been saved.
+
+### Full-screen editor for long texts
+
+The **⤢** button next to a long text opens it in a large, maximised editor: the passive's **In-game
+description**, the SA's **Description** and **Activation text**, the leader skill's **Description**, and
+the active skill's **Effect text** and **Condition text**.
+
+- The text wraps to fit the window; line breaks stay exactly as they are (Enter adds a new line).
+- **OK** (or Ctrl+Enter) puts the text back in the field. **Cancel** or **Esc** discards the changes.
+- Nothing is saved until you use the tab's usual Save.
+
+### Copying categories
+
+**Copy categories from…** on the Categories tab:
+
+1. Choose **Official card (game DB)** or **My cards (patches DB)**.
+2. Search for the card by name or ID (either card of a pair). Its categories are shown in its order.
+3. **Replace my list** makes your list exactly that card's categories. **Add the missing ones** keeps
+   your list and adds that card's categories you don't have yet, at the end, in its order, without
+   duplicates.
+
+Only official categories are copied. Custom IDs from old mods (7777, 438520 …) are skipped and named in a
+note. Nothing is written until you click **Save categories**.
+
+### Leader skill rows
+
+A new leader row starts with: timing **1**, target **2** (allies), sub-target **0**, effect **5** (Ki),
+calc **0**, values `[0,0,0]`, no conditions. **Clear** and adding a row put the form back to these.
+
+- Changing the **effect** by hand resets the values to `[0,0,0]` and sets the calc that goes with it in
+  official leader skills: 104 → **2**, 82 → **2**, 5 → **0**, 83 → **0**. Other effects keep the current
+  calc. You can still change the calc afterwards.
+- Loading a row keeps its own values and calc.
+- Ctrl+S saves the name / description; it only adds a row once you've filled something in (not the bare
+  defaults).
 
 ## Passives (rows)
 

@@ -1,4 +1,4 @@
-<UserControl x:Class="DokkanPulse.App.Views.LeaderSkillEditorView"
+﻿<UserControl x:Class="DokkanPulse.App.Views.LeaderSkillEditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:DokkanPulse.App.Controls">
@@ -17,8 +17,12 @@
                              AutomationProperties.Name="New leader skill name" />
                 </HeaderedContentControl>
                 <HeaderedContentControl Style="{StaticResource FormField}" Header="Description" Tag="description">
-                    <TextBox Text="{Binding SetDescription, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
-                             MinHeight="60" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="New leader skill description" />
+                    <DockPanel>
+                        <c:ExpandTextButton DockPanel.Dock="Right" VerticalAlignment="Top" Margin="{StaticResource Left8}"
+                                            Target="{Binding ElementName=NewLeaderDescriptionBox}" EditorTitle="Leader skill – description (leader_skill_sets.description)" />
+                        <TextBox x:Name="NewLeaderDescriptionBox" Text="{Binding SetDescription, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                 MinHeight="60" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="New leader skill description" />
+                    </DockPanel>
                 </HeaderedContentControl>
                 <DockPanel Margin="{StaticResource Above12}">
                     <Button Content="Create leader skill" Command="{Binding CreateSetCommand}" Style="{StaticResource PrimaryButton}"
@@ -30,12 +34,15 @@
 
         <!-- ============ The leader skill ============ -->
         <Grid Visibility="{Binding HasSet, Converter={StaticResource BoolToVisibility}}">
+            <!-- Form (scrolls) / drag handle / table: the handle sets the table's height, remembered in settings.json (2.0.2) -->
             <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="150" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" MinHeight="120" />
+                <RowDefinition Height="260" MinHeight="120" />
             </Grid.RowDefinitions>
 
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel>
             <!-- Set: name + description -->
             <Border Style="{StaticResource Card}" Padding="{StaticResource Pad12}" Margin="{StaticResource Below12}">
                 <Grid x:Name="SetForm" PreviewGotKeyboardFocus="Form_PreviewGotKeyboardFocus">
@@ -53,8 +60,12 @@
                         </TextBlock>
                     </StackPanel>
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="Description (in-game text)" FontWeight="SemiBold" Margin="{StaticResource Below4}" />
-                        <TextBox Text="{Binding SetDescription, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                        <StackPanel Orientation="Horizontal" Margin="{StaticResource Below4}">
+                            <TextBlock Text="Description (in-game text)" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <c:ExpandTextButton Target="{Binding ElementName=LeaderDescriptionBox}" EditorTitle="Leader skill – description (leader_skill_sets.description)"
+                                                Margin="{StaticResource Left8}" />
+                        </StackPanel>
+                        <TextBox x:Name="LeaderDescriptionBox" Text="{Binding SetDescription, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
                                  MinHeight="56" MaxHeight="120" VerticalScrollBarVisibility="Auto" Tag="description"
                                  AutomationProperties.Name="Leader skill description" />
                     </StackPanel>
@@ -68,7 +79,7 @@
             </Border>
 
             <!-- Row form + details panel -->
-            <Grid Grid.Row="1" Margin="{StaticResource Below12}">
+            <Grid Margin="{StaticResource Below4}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="380" />
@@ -221,6 +232,10 @@
                     </DockPanel>
                 </Border>
             </Grid>
+            </StackPanel>
+            </ScrollViewer>
+
+            <GridSplitter Grid.Row="1" Style="{StaticResource TableSplitter}" c:TableSplit.Key="leader" AutomationProperties.Name="Leader table height" />
 
             <!-- Rows -->
             <DockPanel Grid.Row="2">

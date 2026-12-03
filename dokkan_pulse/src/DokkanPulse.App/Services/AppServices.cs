@@ -27,7 +27,7 @@ public sealed record StartupOptions(string? PatchDb = null, string? GameDb = nul
 }
 
 /// <summary>Everything the screens need: settings, code lists, the game DB and the patches DB.</summary>
-public sealed class AppServices
+public sealed class AppServices : DokkanPulse.App.Controls.ITableHeightStore
 {
     private StartupOptions _options;
     private readonly List<string> _problems = [];
@@ -140,6 +140,20 @@ public sealed class AppServices
     {
         if (!placement.HasSize) return;
         Settings.Window = placement;
+        TrySaveSettings();
+    }
+
+    /// <summary>The saved height of a tab's table (2.0.2), or null when it was never dragged.</summary>
+    public double? TableHeight(string key) =>
+        Settings.TableHeights?.TryGetValue(key, out var h) == true && double.IsFinite(h) && h > 0 ? h : null;
+
+    /// <summary>Remembers a tab's table height (dragged with the handle under the form) for the next run.</summary>
+    public void SaveTableHeight(string key, double height)
+    {
+        if (!double.IsFinite(height) || height <= 0) return;
+        height = Math.Round(height);
+        if (TableHeight(key) == height) return;
+        (Settings.TableHeights ??= [])[key] = height;
         TrySaveSettings();
     }
 

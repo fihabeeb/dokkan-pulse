@@ -202,7 +202,7 @@ public sealed partial class LeaderSkillEditorViewModel : ObservableObject
             return;
         if (Run(() => Db.DeleteLeaderSkillSet(ModId), $"Removed leader skill {ModId}."))
         {
-            ClearForm();
+            ResetForm();
             LoadSet();
             LoadRows();
         }
@@ -213,11 +213,27 @@ public sealed partial class LeaderSkillEditorViewModel : ObservableObject
 
     // ------------------------------------------------------------------ the row form
 
-    [ObservableProperty] public partial long? ExecTimingId { get; set; } = 1;
-    [ObservableProperty] public partial long? TargetId { get; set; }
-    [ObservableProperty] public partial long? SubTargetId { get; set; } = 0;
-    [ObservableProperty] public partial long? EfficacyId { get; set; }
-    [ObservableProperty] public partial long? CalcOptionId { get; set; } = 0;
+    /// <summary>
+    /// The new / cleared row's defaults (2.0.2), from official leader skills and mine: timing 1, target 2
+    /// (allies), no sub-target, efficacy 5 (Ki) with calc 0, values [0,0,0].
+    /// </summary>
+    public const long DefaultExecTiming = 1, DefaultTarget = 2, DefaultSubTarget = 0, DefaultEfficacy = 5, DefaultCalcOption = 0;
+    public const string DefaultValues = "[0,0,0]";
+
+    /// <summary>
+    /// The calc_option that goes with an efficacy in official leader skills (2.0.2): picking one of these by
+    /// hand sets the calc too (it can still be changed afterwards); other codes keep the current calc.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<long, long> CalcForEfficacy = new Dictionary<long, long>
+    {
+        [104] = 2, [82] = 2, [5] = 0, [83] = 0,
+    };
+
+    [ObservableProperty] public partial long? ExecTimingId { get; set; } = DefaultExecTiming;
+    [ObservableProperty] public partial long? TargetId { get; set; } = DefaultTarget;
+    [ObservableProperty] public partial long? SubTargetId { get; set; } = DefaultSubTarget;
+    [ObservableProperty] public partial long? EfficacyId { get; set; } = DefaultEfficacy;
+    [ObservableProperty] public partial long? CalcOptionId { get; set; } = DefaultCalcOption;
     [ObservableProperty] public partial string Value1Text { get; set; } = "0";
     [ObservableProperty] public partial string Value2Text { get; set; } = "0";
     [ObservableProperty] public partial string Value3Text { get; set; } = "0";
@@ -243,6 +259,17 @@ public sealed partial class LeaderSkillEditorViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(SubTargetText));
         FieldChanged(FieldSubTarget);
+    }
+
+    /// <summary>True while a row or the defaults are put into the form: their values and calc stay.</summary>
+    private bool _fillingForm;
+
+    partial void OnEfficacyIdChanged(long? oldValue, long? newValue)
+    {
+        // Changing the effect by hand (2.0.2): its values start afresh and the calc follows the efficacy.
+        if (_fillingForm || oldValue == newValue) return;
+        LoadValues(DefaultValues);
+        if (newValue is long id && CalcForEfficacy.TryGetValue(id, out var calc)) CalcOptionId = calc;
     }
 
     partial void OnEfficacyIdChanged(long? value)
@@ -444,7 +471,9 @@ public sealed partial class LeaderSkillEditorViewModel : ObservableObject
         ExecTimingId = r.ExecTimingType;
         TargetId = r.TargetType;
         SubTargetId = r.SubTargetTypeSetId;
-        EfficacyId = r.EfficacyType;
+        _fillingForm = true;
+        try { EfficacyId = r.EfficacyType; }        // the row's values and calc stay
+        finally { _fillingForm = false; }
         CalcOptionId = r.CalcOption;
         LoadValues(r.EfficacyValues);
         LoadConditions(r);
@@ -533,8 +562,8 @@ public sealed partial class LeaderSkillEditorViewModel : ObservableObject
         LeaderSkillRow? added = null;
         if (Run(() => added = Db.AddLeaderSkill(ModId, input, newConditions), ""))
         {
-            EditingId = null;
-            LoadConditions(added!);
+            // 2.0.2: back to the defaults for the next row, like the Passive tab.
+            ResetForm();
             LoadRows();
             Show($"Added leader row {added!.Id}.", isError: false);
         }
@@ -561,13 +590,23 @@ public sealed partial class LeaderSkillEditorViewModel : ObservableObject
         }
     }
 
-    /// <summary>Ctrl+S: the name/description if changed, then the row (save when editing, add when new and filled in).</summary>
+    /// <summary>The empty form as <see cref="ResetForm"/> leaves it.</summary>
+    private static readonly FormSnapshot DefaultForm =
+        new(DefaultExecTiming, DefaultTarget, DefaultSubTarget, DefaultEfficacy, DefaultCalcOption, "0,0,0", "", "");
+
+    /// <summary>True while the new-row form still holds just the defaults (nothing filled in yet).</summary>
+    public bool IsUntouchedNewRow => EditingId == null && !RawValues && CurrentForm() == DefaultForm;
+
+    /// <summary>
+    /// Ctrl+S: the name/description if changed, then the row (save when editing, add when new and filled in;
+    /// a form still at its defaults isn't added, so saving the name doesn't make an empty Ki row).
+    /// </summary>
     public void SaveAll()
     {
         if (!HasSet) { CreateSet(); return; }
         if (SetDirty) SaveSet();
         if (IsEditing) SaveChanges();
-        else if (EfficacyId != null) AddNew();
+        else if (EfficacyId != null && !IsUntouchedNewRow) AddNew();
     }
 
     [RelayCommand(CanExecute = nameof(IsEditing))]
@@ -587,21 +626,24 @@ public sealed partial class LeaderSkillEditorViewModel : ObservableObject
     private void Clear()
     {
         if (!ConfirmDiscardRowChanges()) return;
-        ClearForm();
+        ResetForm();
         Message = "";
     }
 
-    private void ClearForm()
+    /// <summary>Back to a "new leader row" form with the defaults (2.0.2).</summary>
+    private void ResetForm()
     {
         SelectInternally(null);
         EditingId = null;
         _savedForm = null;
-        ExecTimingId = 1;
-        TargetId = null;
-        SubTargetId = 0;
-        EfficacyId = null;
-        CalcOptionId = 0;
-        LoadValues("[0,0,0]");
+        ExecTimingId = DefaultExecTiming;
+        TargetId = DefaultTarget;
+        SubTargetId = DefaultSubTarget;
+        _fillingForm = true;
+        try { EfficacyId = DefaultEfficacy; }
+        finally { _fillingForm = false; }
+        CalcOptionId = DefaultCalcOption;
+        LoadValues(DefaultValues);
         ConditionsText = "";
         SetNewConditions([]);
     }

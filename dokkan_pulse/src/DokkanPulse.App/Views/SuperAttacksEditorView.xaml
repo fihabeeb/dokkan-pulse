@@ -1,4 +1,4 @@
-<UserControl x:Class="DokkanPulse.App.Views.SuperAttacksEditorView"
+﻿<UserControl x:Class="DokkanPulse.App.Views.SuperAttacksEditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:DokkanPulse.App.Controls">
@@ -46,8 +46,14 @@
             <!-- ============ The selected SA ============ -->
             <TextBlock Grid.Column="1" Text="No Super Attacks yet. Add the default 12-Ki SA to start." Style="{StaticResource MutedText}"
                        Visibility="{Binding HasSa, Converter={StaticResource InverseBoolToVisibility}}" />
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          Visibility="{Binding HasSa, Converter={StaticResource BoolToVisibility}}">
+            <!-- Form (scrolls) / drag handle / effects table: the handle sets the table's height, remembered in settings.json (2.0.2) -->
+            <Grid Grid.Column="1" Visibility="{Binding HasSa, Converter={StaticResource BoolToVisibility}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="150" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="220" MinHeight="110" />
+            </Grid.RowDefinitions>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel x:Name="Form" PreviewGotKeyboardFocus="Form_PreviewGotKeyboardFocus" Margin="{StaticResource Right8}">
                     <DockPanel Margin="{StaticResource Below12}">
                         <Button DockPanel.Dock="Right" Content="Delete SA" Command="{Binding DeleteSaCommand}" Style="{StaticResource DangerButton}"
@@ -86,12 +92,20 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <HeaderedContentControl Style="{StaticResource FormField}" Header="Description" Tag="special_sets.description">
-                                    <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
-                                             MinHeight="96" MaxHeight="160" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="SA description" />
+                                    <DockPanel>
+                                        <c:ExpandTextButton DockPanel.Dock="Right" VerticalAlignment="Top" Margin="{StaticResource Left8}"
+                                                            Target="{Binding ElementName=SaDescriptionBox}" EditorTitle="Super Attack – description (special_sets.description)" />
+                                        <TextBox x:Name="SaDescriptionBox" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                                 MinHeight="96" MaxHeight="160" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="SA description" />
+                                    </DockPanel>
                                 </HeaderedContentControl>
                                 <HeaderedContentControl Style="{StaticResource FormField}" Header="Activation text (optional)" Tag="causality_description">
-                                    <TextBox Text="{Binding CausalityDescription, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
-                                             MinHeight="48" MaxHeight="100" VerticalScrollBarVisibility="Auto" />
+                                    <DockPanel>
+                                        <c:ExpandTextButton DockPanel.Dock="Right" VerticalAlignment="Top" Margin="{StaticResource Left8}"
+                                                            Target="{Binding ElementName=SaCausalityDescriptionBox}" EditorTitle="Super Attack – activation text (special_sets.causality_description)" />
+                                        <TextBox x:Name="SaCausalityDescriptionBox" Text="{Binding CausalityDescription, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                                 MinHeight="48" MaxHeight="100" VerticalScrollBarVisibility="Auto" />
+                                    </DockPanel>
                                 </HeaderedContentControl>
                             </StackPanel>
                         </Grid>
@@ -255,28 +269,38 @@
                                                 Visibility="{Binding IsEditingEffect, Converter={StaticResource BoolToVisibility}}" />
                                         <Button Content="Clear" Command="{Binding ClearEffectCommand}" Margin="{StaticResource Left8}" HorizontalAlignment="Left" />
                                     </DockPanel>
-                                    <DataGrid x:Name="EffectsGrid" ItemsSource="{Binding Effects}" SelectedItem="{Binding SelectedEffect}" Style="{StaticResource ListGrid}"
-                                              Margin="{StaticResource Above8}" MaxHeight="260" AutomationProperties.Name="SA effects">
-                                        <DataGrid.Columns>
-                                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="90" />
-                                            <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="60" />
-                                            <DataGridTextColumn Header="Effect" Binding="{Binding Effect}" Width="1.6*" />
-                                            <DataGridTextColumn Header="Target" Binding="{Binding Target}" Width="1*" />
-                                            <DataGridTextColumn Header="Calc" Binding="{Binding Calc}" Width="0.9*" />
-                                            <DataGridTextColumn Header="Turn" Binding="{Binding Row.Turn}" Width="50" />
-                                            <DataGridTextColumn Header="Prob" Binding="{Binding Row.Prob}" Width="50" />
-                                            <DataGridTextColumn Header="eff 1" Binding="{Binding Row.EffValue1}" Width="55" />
-                                            <DataGridTextColumn Header="eff 2" Binding="{Binding Row.EffValue2}" Width="55" />
-                                            <DataGridTextColumn Header="eff 3" Binding="{Binding Row.EffValue3}" Width="55" />
-                                            <DataGridTextColumn Header="Conditions" Binding="{Binding Conditions}" Width="0.8*" />
-                                        </DataGrid.Columns>
-                                    </DataGrid>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
                     </HeaderedContentControl>
                 </StackPanel>
             </ScrollViewer>
+
+            <GridSplitter Grid.Row="1" Style="{StaticResource TableSplitter}" c:TableSplit.Key="superAttacks" AutomationProperties.Name="SA effects table height" />
+
+            <DockPanel Grid.Row="2" Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Margin="{StaticResource Below4}">
+                    <Run Text="Effects of this SA" />
+                    <Run Text="– click one to edit it" Foreground="{DynamicResource MutedTextBrush}" FontWeight="Normal" FontSize="{StaticResource CaptionSize}" />
+                </TextBlock>
+                <DataGrid x:Name="EffectsGrid" ItemsSource="{Binding Effects}" SelectedItem="{Binding SelectedEffect}" Style="{StaticResource ListGrid}"
+                          AutomationProperties.Name="SA effects">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="90" />
+                        <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="60" />
+                        <DataGridTextColumn Header="Effect" Binding="{Binding Effect}" Width="1.6*" />
+                        <DataGridTextColumn Header="Target" Binding="{Binding Target}" Width="1*" />
+                        <DataGridTextColumn Header="Calc" Binding="{Binding Calc}" Width="0.9*" />
+                        <DataGridTextColumn Header="Turn" Binding="{Binding Row.Turn}" Width="50" />
+                        <DataGridTextColumn Header="Prob" Binding="{Binding Row.Prob}" Width="50" />
+                        <DataGridTextColumn Header="eff 1" Binding="{Binding Row.EffValue1}" Width="55" />
+                        <DataGridTextColumn Header="eff 2" Binding="{Binding Row.EffValue2}" Width="55" />
+                        <DataGridTextColumn Header="eff 3" Binding="{Binding Row.EffValue3}" Width="55" />
+                        <DataGridTextColumn Header="Conditions" Binding="{Binding Conditions}" Width="0.8*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+            </Grid>
 
             <!-- ============ Details panel ============ -->
             <Border Grid.Column="2" Margin="{StaticResource Left12}" Padding="{StaticResource Pad12}" Style="{StaticResource NoteCard}" VerticalAlignment="Top"

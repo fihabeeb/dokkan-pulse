@@ -37,9 +37,13 @@
                     <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Below4}">
                         <Button DockPanel.Dock="Right" Content="Save mod details" Command="{Binding SaveModDetailsCommand}"
                                 IsEnabled="{Binding ModDetailsDirty}" Margin="{StaticResource Left8}" />
-                        <TextBlock Text="In-game description (itemized_description)" Style="{StaticResource SubHeading}" VerticalAlignment="Bottom" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="In-game description (itemized_description)" Style="{StaticResource SubHeading}" VerticalAlignment="Bottom" />
+                            <c:ExpandTextButton Target="{Binding ElementName=PassiveDescriptionBox}" EditorTitle="Passive – in-game description (passive_skill_sets.itemized_description)"
+                                                Margin="{StaticResource Left8}" VerticalAlignment="Bottom" />
+                        </StackPanel>
                     </DockPanel>
-                    <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Height="56"
+                    <TextBox x:Name="PassiveDescriptionBox" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Height="56"
                              AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" />
                 </DockPanel>
             </Grid>
@@ -63,14 +67,17 @@
                 <views:ActiveSkillEditorView DataContext="{Binding Active}" Margin="{StaticResource Above8}" />
             </TabItem>
             <TabItem Header="Passive" AutomationProperties.Name="Passive tab">
+        <!-- Form (scrolls) / drag handle / table: the handle sets the table's height, remembered in settings.json (2.0.2) -->
         <Grid Margin="{StaticResource Above8}">
             <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="150" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" MinHeight="140" />
+                <RowDefinition Height="260" MinHeight="140" />
             </Grid.RowDefinitions>
 
         <!-- ============ Passive form + details panel ============ -->
-        <Grid Grid.Row="0" Margin="{StaticResource Below12}">
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <Grid Margin="{StaticResource Below4}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="380" />
@@ -289,9 +296,12 @@
                 </DockPanel>
             </Border>
         </Grid>
+        </ScrollViewer>
+
+        <GridSplitter Grid.Row="1" Style="{StaticResource TableSplitter}" c:TableSplit.Key="passive" AutomationProperties.Name="Passive table height" />
 
         <!-- ============ The mod's passive rows ============ -->
-        <DockPanel Grid.Row="1">
+        <DockPanel Grid.Row="2">
             <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Below4}">
                 <!-- Search: filters the table as you type; the edited row stays in the form even if hidden -->
                 <Grid DockPanel.Dock="Right" Width="340" VerticalAlignment="Center">

@@ -113,3 +113,81 @@ public sealed partial class PatchDb
         return true;
     }
 }
+
+/// <summary>One category of the card being copied from, in its order.</summary>
+public sealed record SourceCategory(long Id, string Name, bool IsOfficial)
+{
+    public string Display => IsOfficial ? $"{Id} – {Name}" : $"{Id} – not an official category (skipped)";
+}
+
+/// <summary>
+/// 2.0.2: a card's categories to copy into the Categories tab (from the game DB or the patches DB).
+/// <see cref="Categories"/> is in the source's order (num), custom IDs included and marked.
+/// </summary>
+public sealed record CategorySource(long CardId, IReadOnlyList<SourceCategory> Categories, string Note)
+{
+    public IReadOnlyList<long> Official => Categories.Where(c => c.IsOfficial).Select(c => c.Id).ToList();
+    public IReadOnlyList<long> Skipped => Categories.Where(c => !c.IsOfficial).Select(c => c.Id).ToList();
+}
+
+/// <summary>How copied categories are put into the list.</summary>
+public enum CategoryCopyMode
+{
+    /// <summary>The list becomes the source's official categories.</summary>
+    Replace,
+    /// <summary>The source's official categories not in the list yet are appended, in the source's order.</summary>
+    AddMissing,
+}
+
+/// <summary>2.0.2: merging another card's categories into a list (nothing is written here).</summary>
+public static class CategoryCopy
+{
+    /// <summary>
+    /// The new list: only official categories are taken from <paramref name="source"/> (custom IDs such as
+    /// 7777 are left out); never a duplicate. <see cref="CategoryCopyMode.AddMissing"/> keeps
+    /// <paramref name="current"/> as it is and appends what's missing.
+    /// </summary>
+    public static List<long> Merge(IReadOnlyList<long> current, CategorySource source, CategoryCopyMode mode)
+    {
+        var result = mode == CategoryCopyMode.Replace ? [] : current.ToList();
+        var seen = result.ToHashSet();
+        foreach (var id in source.Official)
+            if (seen.Add(id)) result.Add(id);
+        return result;
+    }
+}
+
+public sealed partial class PatchDb
+{
+    /// <summary>
+    /// The categories of a card (either card of a pair) in the game DB or the patches DB, in num order.
+    /// The pair's 0 card's list is used; the 1 card's when the 0 card has none (or doesn't exist).
+    /// Names and "official" come from the game DB's card_categories.
+    /// </summary>
+    public CategorySource SourceCategories(CopySource source, long cardId)
+    {
+        var b = PairBase(cardId);
+        long[] cards = b % 10 == 0 ? [b, b + 1] : [b];
+        using var conn = Sql.Open(source == CopySource.Game ? _game.Path : Path, readOnly: true);
+        var lists = cards.ToDictionary(c => c, _ => new List<long>());
+        if (Sql.TableExists(conn, CardCategoriesTable))
+        {
+            foreach (var card in cards)
+                lists[card] = Sql.Query(conn,
+                    "SELECT card_category_id FROM card_card_categories WHERE card_id = $c ORDER BY num, id",
+                    r => Sql.Long(r, 0), ("$c", card)).ToList();
+        }
+
+        var from = cards.FirstOrDefault(c => lists[c].Count > 0, cards[0]);
+        var note = "";
+        if (cards.Length == 2 && lists[cards[0]].Count > 0 && lists[cards[1]].Count > 0 && !lists[cards[0]].SequenceEqual(lists[cards[1]]))
+            note = $"Cards {cards[0]} and {cards[1]} have different categories; these are {cards[0]}'s.";
+
+        var categories = lists[from].Distinct().Select(id =>
+        {
+            var item = _game.CardCategories.Find(id);
+            return new SourceCategory(id, item?.Name ?? "", item != null);
+        }).ToList();
+        return new CategorySource(from, categories, note);
+    }
+}
