@@ -131,3 +131,44 @@ Each milestone ends with something that runs and can be checked.
 2. Deleted passive IDs are not reused (next ID is always after the highest).
 3. A mod's own condition that's no longer used by any of its rows is deleted automatically.
 4. Code lists are edited in place in `codes\*.txt` (rather than a separate JSON file), so there's one source of truth.
+
+---
+
+# V2 Build Plan – Playable Character
+
+Builds on V1; rules and defaults are in `Concept.md` → **V2 – Playable Character**. Same safety rules (copies only, game DB read-only, backup before every write, one transaction per save).
+
+## Screen layout
+The mod editor becomes tabbed, one tab per part of the character:
+
+**Card** · **Categories** · **Leader Skill** · **Passive** (V1, unchanged) · **Super Attacks** · **Active Skill**
+
+Each tab uses the V1 patterns: form + table, code dropdowns with the details panel, condition builder where a table has `causality_conditions`, toast messages, unsaved-changes prompts.
+
+## New / extended Core modules
+
+| Module | Job |
+|---|---|
+| `GameReference` (extended) | Read-only lookups with names + search: `characters`, `card_unique_infos`, `link_skills`, `card_categories`, `ultimate_specials`, `special_views`, `special_bonuses`, `potential_boards`; IDs of every V2 table; leader skill efficacy codes in use (with an example each). |
+| `IdAllocator` (extended) | Card IDs `modID×10` / `modID×10+1`; the prefix scheme for categories, card_specials, special_sets, specials, leader_skills, active_skills (each its own counter). |
+| `ModIdCheck` (extended) | Refuse a mod ID if any of its card / V2 rows would overwrite a row in **either** DB. |
+| `CardDefaults` | TUR / LR defaults and the element-derived fields (`awakening_element_type`, `potential_board_id`). |
+| `CharacterCopier` | Copy an official card (game DB) or one of my mods (patches DB) into a new mod: every row re-numbered into the new mod's IDs; built-in conditions kept as IDs, the source mod's own conditions re-created for the new mod. |
+| `PatchDb` (extended) | Create / update / delete for every V2 table, same backup + transaction rules; deleting a SA, leader row etc. also removes rows that only it used. |
+
+## Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| V2.1 | **Reference data + ID checks**: extended `GameReference`, element list, extended mod-ID check. | Pickers' data loads with names; mod IDs clashing with any V2 row in either DB are refused (tests with real IDs). |
+| V2.2 | **Card tab**: both cards created with the mod; TUR/LR from scratch; shared vs per-card fields; element-derived fields; pickers for character, card identity, link skills 1–7. | Create a TUR and an LR from scratch on a copy; both cards match the defaults table exactly. |
+| V2.3 | **Categories tab**: ordered list of official categories, prefix IDs across both cards, reorder / add / remove. | Categories written for both cards with `num` in order. |
+| V2.4 | **Leader Skill tab**: name + description, effect rows (efficacy from codes in use, `efficacy_values` as labelled fields where known, e.g. HP/ATK/DEF), conditions via the builder. | A "Ki +3, HP/ATK/DEF +220%" leader skill written like the existing ones. |
+| V2.5 | **Super Attacks tab**: SA sets (name, description, multiplier, lv bonus …), their effects (passive efficacy codes + form), and the `card_specials` rows on **both** cards (style, Ki start, `view_id` picker, 1-card view = 0-card +1, special bonus); default 12-Ki SA on new mods. | Add a 12-Ki and an 18-Ki SA; both cards get their rows, effects shared. |
+| V2.6 | **Active Skill tab**: set (name, descriptions, turn, limit, conditions, ultimate special / view pickers, BGM), effects, `card_active_skills` on the awakened card only. | An active skill written like mod 154976's. |
+| V2.7 | **Starting points**: New mod → *Copy official card* / *Copy one of my mods* / *From scratch (TUR/LR)*. | Copying an official card gives a complete character with no ID clashes and every reference intact. |
+| V2.8 | **End-to-end**: build a full character on a copy, export with DB Browser, format, patch, and **play it in-game**. | The character loads, levels, uses its SAs, leader skill, passive and active skill. |
+
+## Not in V2
+- Transformations / standby / exchange (`battle_params`, card awakening routes), link skill creation, new categories, Dokkan awakening paths, EZA.
+- Editing mods made before the app (still new mods only).

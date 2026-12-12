@@ -139,6 +139,9 @@ Reusing the game's built-in conditions:
 
 ### Fixed / default values
 - `exec_game_type` is always `0`, so it's pre-filled.
+- Passive form defaults (2.0.1): `exec_timing_type` **1**, `target_type` **1**, `calc_option` **2**. *Clear* and adding a row reset the form to these defaults.
+- Changing `efficacy_type` resets the eff values to 0 and `efficacy_values` to `{}` (not when a row or template is loaded).
+- `passive_skill_effect_id`: 0 / empty = none = **NULL** in the DB, never 0.
 - `created_at` / `updated_at` don't matter to the game, but **every row the app writes gets the accurate current date and time**, so I can track mod history.
   - Format matches the real datetimes already in the DB: `YYYY-MM-DD HH:MM:SS` (e.g. `2026-11-30 17:09:00`).
   - `created_at` is set when a row is added; `updated_at` is set when it's added and again every time it's edited.
@@ -223,3 +226,123 @@ Data problems found in `mine 2.sqlite` (to fix by hand or in a later version; V1
 
 ## Open Questions
 - (none right now)
+
+---
+
+# V2 – Playable Character
+
+**Goal:** everything a modded character needs to be playable in-game, entered in the app, on top of the V1 passive work.
+
+## V2 tables
+
+Essential:
+- `cards` – the card itself (stats, element, rarity, links, which passive / leader skill it uses …)
+- `card_card_categories` – the card's categories
+- `card_specials` – which Super Attacks the card has, and when they fire
+- `special_sets` – a Super Attack (name, description, multiplier)
+- `specials` – the effects of a Super Attack (ATK/DEF up, stun …)
+- `leader_skill_sets` – the leader skill (name, description)
+- `leader_skills` – the effects of the leader skill
+
+Wanted in V2 (not essential):
+- `active_skill_sets` – the active skill (name, descriptions, conditions, animation)
+- `active_skills` – the effects of the active skill
+- `card_active_skills` – which card has the active skill
+
+(Note: the leader skill table is `leader_skill_sets`, plural.)
+
+## What existing mods look like (from `mine 2.sqlite`)
+
+Using mod `154976` (Goku Ultra Instinct) as the example:
+
+- **Two cards per mod:** `1549760` and `1549761` – card ID = mod ID × 10, ending in **0** (base) and **1** (awakened). 205 mods follow this exactly; the game's own cards also end in 0 / 1.
+  - Both cards point to `passive_skill_set_id = 154976` and `leader_skill_set_id = 154976`.
+  - The two cards mostly share values; differences seen: `lv_max`, `grow_type`, `potential_board_id` (only on the 1 card), sometimes `skill_lv_max`.
+- **Leader skill:** `leader_skill_sets` id = mod ID; `leader_skills` rows use the mod-ID prefix scheme (`154976`, `1154976`…), e.g. efficacy 104 with `efficacy_values` `[250, 220, 220]`.
+- **Super Attacks:** `special_sets` use the prefix scheme (`154976` = 12-Ki SA, `1154976` = 18-Ki SA). `specials` (their effects) use the prefix scheme too, continuing across both sets (`154976` … `8154976`).
+- **card_specials:** one row per card per SA, prefix scheme counted across both cards (`154976`, `1154976` = 12-Ki on card 0 / 1; `2154976`, `3154976` = 18-Ki on card 0 / 1). Fields: `style` (Normal / Hyper / Extra / Condition), `eball_num_start` (12, 18 …), `view_id` (the animation, different per card), `special_bonus_id1` 5 at lv 20.
+- **Active skill:** `active_skill_sets` id = mod ID (conditions reuse the mod's `skill_causalities`, e.g. `154976`), `active_skills` id = mod ID, `card_active_skills` = `(mod ID, awakened card 1549761, mod ID)` – only the awakened card has it.
+- **Categories:** two ID schemes are in use:
+  - older mods: `card ID × 1000 + n` (e.g. `1379420001` …)
+  - newer mods: the prefix scheme counted across both cards (`154976` … `35154976`)
+  - `num` is the category's order (1, 2, 3 …).
+  - Some category IDs are **not** official categories: `7777` (134 uses), `438520` (160), `7001`, `7000`, `1966`, `6000`, `555666`, `4444`, `8210`, `19722431`, and `69420` "My Personal Units" (the only row in my `card_categories`).
+- 23 of my card IDs also exist as official game cards (deliberate edits, or clashes – same question as the passive IDs in the To Do list).
+
+## Reference data available in the game DB (for pickers)
+
+`characters` (1,242), `card_unique_infos` (1,069 – the card's name/identity), `link_skills` (133), `card_categories` (99), `ultimate_specials` (129), `special_views` (13,163 – SA animations), `special_bonuses` (19), `potential_boards` (45), `card_exps`, `optimal_awakening_growths`, `sub_target_type_sets`, `passive_skill_effects`.
+
+These can become searchable pickers with names, instead of typing raw numbers.
+
+## V2 Decisions
+
+### Cards
+- Creating a mod **always makes both cards**: `modID×10` (base, ends in 0) and `modID×10 + 1` (awakened, ends in 1). Shared fields are entered once; the few that differ are set per card.
+- `passive_skill_set_id` and `leader_skill_set_id` = the mod ID on both cards.
+- `optimal_awakening_grow_type` is always `NULL`.
+
+### Starting point
+When creating a mod, three ways to start:
+1. **Copy an official card** from the game DB – stats, links, categories, visuals and SAs are copied into the mod's own IDs, then edited.
+2. **Copy one of my mods** – same, from my patches DB.
+3. **From scratch** – the app first asks **TUR or LR** and fills in the defaults below.
+
+### Defaults from scratch (worked out from the game's own cards)
+
+| Field | TUR (rarity 4) | LR (rarity 5) |
+|---|---|---|
+| `rarity` | 4 | 5 |
+| `cost` | 58 | 77 |
+| `lv_max` | 100 on the 0 card, 120 on the 1 card | 150 on both |
+| `skill_lv_max` | 10 | 20 |
+| `grow_type` | 40 on the 0 card, 41 on the 1 card | 50 on both |
+| `price` | 29466 | 50176 |
+| `exp_type` | 15 | 25 |
+| `training_exp` | 6045 | 7980 |
+| `eball_mod_min` / `eball_mod_num100` | 40 / 4 | 40 / 3 |
+| `eball_mod_mid` / `eball_mod_mid_num` | 0 / 0 | 150 / 12 |
+| `eball_mod_max` / `eball_mod_max_num` | 140 / 12 | 200 / 24 |
+
+Same for both rarities: `max_level_reward_id` 1, `max_level_reward_type` "1", `collectable_type` 1, `selling_exchange_point` 15000, `special_motion` 1, `is_aura_front` 0, `is_selling_only` 0, `awakening_number` NULL, `optimal_awakening_grow_type` NULL.
+
+Worked out from the element (official cards follow these almost without exception):
+- `awakening_element_type` = **1** for Super (10–14), **2** for Extreme (20–24).
+- `potential_board_id` = **20 + type** on the 1 card only (AGL 20, TEQ 21, INT 22, STR 23, PHY 24); `NULL` on the 0 card.
+
+`open_at` (required datetime) = the time the mod is created, unless changed.
+
+### Element list
+| Code | Element | Code | Element |
+|---|---|---|---|
+| 10 | Super AGL | 20 | Extreme AGL |
+| 11 | Super TEQ | 21 | Extreme TEQ |
+| 12 | Super INT | 22 | Extreme INT |
+| 13 | Super STR | 23 | Extreme STR |
+| 14 | Super PHY | 24 | Extreme PHY |
+
+### Effects (codes)
+- **Super Attack effects (`specials`) and active skill effects (`active_skills`) use the same efficacy codes as passives**, so they reuse `efficacy type.txt` and its dropdown.
+- **Leader skills:** no code list. The leader skill efficacy dropdown is built from the codes already used by leader skills in the game DB and my DB, each shown with an example from an official leader skill that uses it.
+
+### Super Attacks
+- By default a new mod gets **one 12-Ki Super Attack** on both cards (`style` Normal, `eball_num_start` 12, `special_bonus_id1` 5 at lv 20). More (18-Ki Hyper etc.) are added by hand.
+
+### Categories
+- New mods use the **prefix scheme** for `card_card_categories` IDs, counted across both cards (`modID`, `1modID`, `2modID` …), with `num` = the category's order (1, 2, 3 …).
+- Only **official** categories (from the game DB's `card_categories`) are offered. The custom category IDs in my old mods (7777, 438520, 69420 …) are ignored.
+
+### ID clashes
+- The new-mod check now covers **every V2 table** in both databases: the two card IDs and every prefixed row in `card_card_categories`, `card_specials`, `special_sets`, `specials`, `leader_skill_sets`, `leader_skills`, `active_skill_sets`, `active_skills`, `card_active_skills`. A mod ID is refused if any of them would overwrite an existing row.
+
+### Leader skills (decided)
+- New leader skill rows are built with efficacy codes that **already exist** in leader skills (game DB + my DB), shown with an example from an official leader skill. Not by copying a whole leader skill (though copying an official card copies its leader skill too).
+
+### Visuals and identity (decided)
+- `character_id`, `card_unique_info_id`, link skills, categories, SA animations (`view_id`), `special_bonus_id`, `ultimate_special_id` and other game references are chosen with **searchable pickers from the game DB**, showing names, even when starting from scratch.
+- `face_x` / `face_y`, `aura_*`, `bg_effect_id`, `special_motion` are copied from the starting card, or left at defaults from scratch, and can be edited as plain numbers.
+- `resource_id`: in the game it points to **the card whose artwork is used** (e.g. card `1003911` shows `1001880`'s art); empty means the card's own ID is used. My mods leave it empty (`''`). The app leaves it **NULL** by default, with an optional field to borrow an official card's art.
+
+### Super Attacks on both cards (decided)
+- The 1 card automatically gets the **same SAs** as the 0 card: its own `card_specials` rows pointing to the **same** `special_set_id` (so the effects are shared, not duplicated).
+- Only `view_id` differs per card: the 1 card defaults to the 0 card's `view_id` **+1** (195 of my SA pairs; 148 use the same view, 22 use +2), and can be changed.
