@@ -45,7 +45,8 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="In-game description (itemized_description)" Style="{StaticResource SubHeading}" VerticalAlignment="Bottom" />
                             <c:ExpandTextButton Target="{Binding ElementName=PassiveDescriptionBox}" EditorTitle="Passive – in-game description (passive_skill_sets.itemized_description)"
-                                                Margin="{StaticResource Left8}" VerticalAlignment="Bottom" />
+                                                Formatting="Passive" Margin="{StaticResource Left8}" VerticalAlignment="Bottom" />
+                            <c:PassiveFormatBar Target="{Binding ElementName=PassiveDescriptionBox}" Margin="{StaticResource Left8}" VerticalAlignment="Bottom" />
                         </StackPanel>
                     </DockPanel>
                     <TextBox x:Name="PassiveDescriptionBox" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Height="56"

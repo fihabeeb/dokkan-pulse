@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using DokkanPulse.App.Controls;
 
 namespace DokkanPulse.App.Views;
 
@@ -11,9 +12,16 @@ namespace DokkanPulse.App.Views;
 /// </summary>
 public partial class TextEditorWindow : Window
 {
-    public TextEditorWindow(string title, string text)
+    public TextEditorWindow(string title, string text, TextFormatting formatting = TextFormatting.None)
     {
         InitializeComponent();
+        Formatting = formatting;
+        FormatBar.Target = Editor;
+        if (formatting == TextFormatting.Passive)
+        {
+            FormatBar.Visibility = Visibility.Visible;
+            Hint.Text += $" {PassiveFormatBar.StarGesture.DisplayString} = ★ Line · {PassiveFormatBar.AutoFormatGesture.DisplayString} = Auto format · Ctrl+Z = undo.";
+        }
         // The app's icon (set here: the pack URI only resolves inside the running app, not in tests).
         if (Application.Current != null) Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/DokkanPulse.ico"));
         Title = title;
@@ -33,6 +41,9 @@ public partial class TextEditorWindow : Window
             }
         };
     }
+
+    /// <summary>The formatting tools shown (3.0.1).</summary>
+    public TextFormatting Formatting { get; }
 
     /// <summary>The text as edited now.</summary>
     public string Text
@@ -67,9 +78,9 @@ public partial class TextEditorWindow : Window
     private bool IsModal() => _modal;
 
     /// <summary>Opens the editor over <paramref name="owner"/>; the edited text after OK, null after Cancel.</summary>
-    public static string? Edit(Window? owner, string title, string text)
+    public static string? Edit(Window? owner, string title, string text, TextFormatting formatting = TextFormatting.None)
     {
-        var window = new TextEditorWindow(title, text);
+        var window = new TextEditorWindow(title, text, formatting);
         if (owner is { IsVisible: true }) window.Owner = owner;
         window._modal = true;
         return window.ShowDialog() == true ? window.Result : null;

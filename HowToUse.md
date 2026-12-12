@@ -217,6 +217,24 @@ the active skill's **Effect text** and **Condition text**.
 - **OK** (or Ctrl+Enter) puts the text back in the field. **Cancel** or **Esc** discards the changes.
 - Nothing is saved until you use the tab's usual Save.
 
+### Formatting the passive description
+
+For the passive's **In-game description** there are two formatting buttons, both in its full-screen editor
+(above the text) and next to the field in the mod's header:
+
+- **★ Line** (Ctrl+Shift+8) puts `*` at the start and end of the line the cursor is on: `ATK +50%` →
+  `*ATK +50%*`. Pressed on a line that already starts and ends with `*`, it removes them. Empty lines are
+  left alone.
+- **Auto format** (Ctrl+Shift+F) goes over the whole text:
+  1. every `!1` → `{passiveImg:once}`;
+  2. every `perm` as a whole word → `{passiveImg:forever}` (not `permanent`, not inside a tag);
+  3. after every `%` → `{passiveImg:up_g}`, unless it's already there (so pressing it twice is safe).
+
+  A short message says what changed, e.g. "2 once, 1 forever, 5 up_g", or "Nothing to format".
+
+Nothing else changes (line breaks and spaces stay as they are). **Ctrl+Z** undoes a step. Nothing is
+saved until the usual Save (in the full-screen editor: OK, then Save).
+
 ### Copying categories
 
 **Copy categories from…** on the Categories tab:

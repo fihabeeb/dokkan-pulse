@@ -20,6 +20,16 @@ public sealed class ExpandTextButton : Button
     public static readonly DependencyProperty EditorTitleProperty = DependencyProperty.Register(
         nameof(EditorTitle), typeof(string), typeof(ExpandTextButton), new PropertyMetadata("Edit text"));
 
+    /// <summary>The formatting tools the editor shows (3.0.1: <see cref="TextFormatting.Passive"/> for the passive's description).</summary>
+    public static readonly DependencyProperty FormattingProperty = DependencyProperty.Register(
+        nameof(Formatting), typeof(TextFormatting), typeof(ExpandTextButton), new PropertyMetadata(TextFormatting.None));
+
+    public TextFormatting Formatting
+    {
+        get => (TextFormatting)GetValue(FormattingProperty);
+        set => SetValue(FormattingProperty, value);
+    }
+
     public ExpandTextButton()
     {
         Content = "⤢";
@@ -48,7 +58,7 @@ public sealed class ExpandTextButton : Button
     {
         base.OnClick();
         if (Target is not { } box) return;
-        if (TextEditorWindow.Edit(Window.GetWindow(this), EditorTitle, box.Text) is { } edited) Apply(box, edited);
+        if (TextEditorWindow.Edit(Window.GetWindow(this), EditorTitle, box.Text, Formatting) is { } edited) Apply(box, edited);
     }
 
     /// <summary>Puts the edited text in the field and pushes it to the bound view model property straight away.</summary>

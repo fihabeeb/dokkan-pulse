@@ -450,3 +450,20 @@ Goal: a mod can have **forms** it transforms into through its active skill (effi
 - Passive transformations (103 in `passive_skills`), standby / finish skills, giant form (79),
   reversible exchange (131), Dokkan awakening routes, `transformation_descriptions`.
 - Editing pre-app mods' forms.
+
+## Side quest – passive text formatting (3.0.1)
+
+The passive's in-game description (`passive_skill_sets.itemized_description`) uses the game's text
+markup. Two tools help write it, in the full-screen editor (⤢) for that field and next to the field on the
+mod's header. Only the passive description has them for now; the other long texts can get them later
+(the ⤢ button's `Formatting` setting).
+
+- **★ Line** (Ctrl+Shift+8): wraps the line the cursor is on in `*` (`ATK +50%` → `*ATK +50%*`); if
+  the line already starts and ends with `*`, removes them. An empty line is left alone; the cursor stays on
+  the line.
+- **Auto format** (Ctrl+Shift+F), over the whole text, in this order: `!1` → `{passiveImg:once}`; the
+  whole word `perm` (not inside `permanent` or a `{passiveImg:…}` tag) → `{passiveImg:forever}`; after
+  every `%` not already followed by it, `{passiveImg:up_g}`. Case-sensitive; running it twice changes
+  nothing the second time. A toast says what changed ("2 once, 1 forever, 5 up_g") or "Nothing to format".
+- Nothing else in the text changes (line breaks, spaces). Ctrl+Z undoes a step; nothing is saved until the
+  usual Save. The logic is `PassiveTextFormat` in Core.
