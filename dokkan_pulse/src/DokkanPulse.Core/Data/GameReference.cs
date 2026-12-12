@@ -95,6 +95,8 @@ public sealed class GameReference
     public LookupList SpecialBonuses => Lookup(LookupKind.SpecialBonus);
     public LookupList PotentialBoards => Lookup(LookupKind.PotentialBoard);
     public LookupList SubTargetSets => Lookup(LookupKind.SubTargetSet);
+    public LookupList TransformationTypes => Lookup(LookupKind.TransformationType);
+    public LookupList EffectPacks => Lookup(LookupKind.EffectPack);
 
     // ------------------------------------------------------------------ mod ID clashes
 

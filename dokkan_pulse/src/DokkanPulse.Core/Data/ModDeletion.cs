@@ -27,6 +27,7 @@ public sealed record ModOwnedRows(long ModId, IReadOnlyList<(string Table, long 
             if (Count("active_skill_sets") > 0)
                 parts.Add($"the active skill ({Plural(Count("active_skills"), "effect")}, {Plural(Count("card_active_skills"), "card row")})");
             Add(Count("ultimate_specials"), "own ultimate special");
+            if (Count(PatchDb.BattleParamsTable) > 0) parts.Add($"its transformation's {Plural(Count(PatchDb.BattleParamsTable), "battle param")}");
             if (Count(PatchDb.IdentityTable) > 0)
                 parts.Add(Count(PatchDb.IdentitySetTable) == 0 ? "its own card identity"
                     : $"its own card identity ({Plural(Count(PatchDb.IdentitySetTable), "set relation")})");
@@ -136,6 +137,9 @@ public sealed partial class PatchDb
             if (others == 0) rows.Add(("ultimate_specials", modId));
             else keptUltimate = true;
         }
+
+        // Its transformation's own battle params (param_no = mod ID, ids in its prefix scheme; V3.3).
+        AddAll(BattleParamsTable, Ids(BattleParamsTable, "param_no = $m", ("$m", modId)).Where(Own));
 
         // Its own card identity (id = mod ID, V3.2) and that identity's set relations (its prefix scheme); never anyone else's.
         AddAll(IdentityTable, Ids(IdentityTable, "id = $m", ("$m", modId)));

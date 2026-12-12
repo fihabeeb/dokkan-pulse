@@ -268,20 +268,6 @@ public sealed class Version32Tests : IDisposable
         Assert.Contains("identity", Db.Mods.Single(m => m.ModId == mod).FindForm(formId)!.IdentityFrom);
     }
 
-    [Fact]
-    public void A_copied_transformation_keeps_working_as_before_and_says_forms_come_in_v33()
-    {
-        var mod = FreeMod();
-        var source = Db.CreateModFromCopy(mod, "", "Base", "", CopySource.Mine, 1549760);
-        Execute($"UPDATE active_skills SET efficacy_type = {PatchDb.Transformation} WHERE active_skill_set_id = {mod}");
-        var copy = FreeMod(mod + 37);
-        var summary = Db.CreateModFromCopy(copy, "", "Copy", "", CopySource.Mine, IdAllocator.BaseCardId(mod));
-        Assert.False(source.Transforms);
-        Assert.True(summary.Transforms);
-        Assert.Contains(PatchDb.TransformNote, summary.Text);
-        Assert.Equal(PatchDb.Transformation, Db.GetActiveSkill(copy)!.Effects.Single().EfficacyType);
-    }
-
     // ------------------------------------------------------------------ own identities for new mods
 
     [Fact]

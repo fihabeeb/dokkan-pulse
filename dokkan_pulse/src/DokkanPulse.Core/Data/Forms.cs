@@ -95,15 +95,21 @@ public sealed partial class PatchDb
     /// the character uses goes into the form's IDs, except its leader skill: the form's cards use the base mod's. The form
     /// gets its own identity copied from the source's. One save, backup first; the source is never changed.
     /// </summary>
+    /// <remarks>V3.3: with <paramref name="formIds"/> the source's forms are copied too, as further forms of the mod.</remarks>
     public (FormInfo Form, CopySummary Summary) AddFormFromCopy(long modId, long formId, string displayName, long transformsFrom,
-        string passiveName, string description, CopySource source, long cardId)
+        string passiveName, string description, CopySource source, long cardId, IReadOnlyList<long>? formIds = null)
     {
         var mod = RequireNewForm(modId, formId, transformsFrom, ref passiveName);
         var now = _clock.Timestamp();
-        var plan = PlanCopy(formId, passiveName, description, source, cardId, now, sharedLeaderSetId: modId);
+        List<(long Id, string Name, int Index, string IdentityNote)> chain = [];
+        Dictionary<long, long> from = [];
+        var plan = formIds == null
+            ? PlanCopy(formId, passiveName, description, source, cardId, now, sharedLeaderSetId: modId)
+            : PlanCopyWithForms(formId, modId, passiveName, description, source, cardId, formIds, now, out chain, out from);
         if (FirstTakenId(plan) is { } taken) throw new PatchDbException(taken);
         // Copied cards are written as the source has them (like New mod's copy), so they aren't re-validated.
-        var form = WriteNewForm(mod, formId, displayName, transformsFrom, plan.Rows, now, plan.Summary.IdentityNote, validateCards: false);
+        var extra = chain.Select(f => (f.Id, f.Name, from.GetValueOrDefault(f.Id, formId), f.IdentityNote)).ToList();
+        var form = WriteNewForm(mod, formId, displayName, transformsFrom, plan.Rows, now, plan.Summary.IdentityNote, validateCards: false, extra);
         return (form, plan.Summary with { ModId = formId });
     }
 
@@ -153,7 +159,8 @@ public sealed partial class PatchDb
     /// form to the mod's entry in mods.json; if that fails, the rows are taken out again.
     /// </summary>
     private FormInfo WriteNewForm(ModInfo mod, long formId, string displayName, long transformsFrom,
-        List<(string Table, Dictionary<string, object?> Row)> rows, string now, string identityNote, bool validateCards = true)
+        List<(string Table, Dictionary<string, object?> Row)> rows, string now, string identityNote, bool validateCards = true,
+        IReadOnlyList<(long Id, string Name, long TransformsFrom, string IdentityNote)>? moreForms = null)
     {
         if (validateCards)
             foreach (var (_, row) in rows.Where(r => r.Table == "cards")) ValidateCard(new CardRow(row));
@@ -166,9 +173,11 @@ public sealed partial class PatchDb
         var order = mod.FormList.Select(f => f.Order).DefaultIfEmpty(0).Max() + 1;
         var form = new FormInfo(formId, string.IsNullOrWhiteSpace(displayName) ? $"Form {order}" : displayName.Trim(), order, transformsFrom, now,
             identityNote);
+        var all = new List<FormInfo> { form };
+        all.AddRange((moreForms ?? []).Select((f, k) => new FormInfo(f.Id, f.Name, order + 1 + k, f.TransformsFrom, now, f.IdentityNote)));
         try
         {
-            _mods.AddForm(mod.ModId, form);
+            _mods.AddForms(mod.ModId, all);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PatchDbException)
         {

@@ -212,6 +212,7 @@ public sealed partial class PatchDb
             Sql.Execute(conn, "DELETE FROM card_active_skills WHERE active_skill_set_id = $m AND card_id IN ($a, $b)",
                 ("$m", modId), ("$a", IdAllocator.BaseCardId(modId)), ("$b", IdAllocator.AwakenedCardId(modId)));
             Sql.Execute(conn, "DELETE FROM active_skill_sets WHERE id = $m", ("$m", modId));
+            DeleteOwnBattleParams(conn, modId);                // its transformation's params went with the 103 row (V3.3)
             if (deleteUltimate) Sql.Execute(conn, "DELETE FROM ultimate_specials WHERE id = $m", ("$m", modId));
             DeleteUnusedConditions(conn, modId);
         });
@@ -258,6 +259,7 @@ public sealed partial class PatchDb
     {
         RequireMod(modId);
         if (GetActiveSkill(modId) == null) throw new PatchDbException("Create the active skill first.");
+        RefuseTransformationEffect(input.EfficacyType);
         ValidateActiveEffect(input);
         var id = NextActiveEffectId(modId);
         RequireFree(id, "active_skills");
@@ -272,6 +274,7 @@ public sealed partial class PatchDb
     public ActiveSkillRow UpdateActiveEffect(long id, ActiveSkillInput input)
     {
         RequireOwnActiveEffect(id);
+        RefuseTransformationEffect(input.EfficacyType);
         ValidateActiveEffect(input);
         var current = GetActiveEffect(id)!;
         if (Matches(current, input)) return current;
@@ -290,6 +293,8 @@ public sealed partial class PatchDb
     public void DeleteActiveEffect(long id)
     {
         RequireOwnActiveEffect(id);
+        if (GetActiveEffect(id)!.EfficacyType == Transformation)
+            throw new PatchDbException("This is the transformation: remove it in the Transformation section.");
         Save(conn => Sql.Execute(conn, "DELETE FROM active_skills WHERE id = $id", ("$id", id)));
     }
 
@@ -366,6 +371,8 @@ public sealed partial class PatchDb
         var modId = row.ActiveSkillSetId;
         if (!IsAppModId(modId) || !IdAllocator.BelongsTo(id, modId))
             throw new PatchDbException($"Active skill effect {id} isn't part of a mod created in the app, so it can't be changed.");
+        if (row.EfficacyType == Transformation)
+            throw new PatchDbException("This is the transformation: change it in the Transformation section.");
         return modId;
     }
 

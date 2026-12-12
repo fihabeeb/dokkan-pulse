@@ -115,7 +115,7 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
     /// <summary>The active_skill_sets row exists.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowForm), nameof(CanCreate), nameof(Title), nameof(SaveSetLabel))]
-    [NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(AddEffectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(AddEffectCommand), nameof(SaveTransformationCommand))]
     public partial bool HasActive { get; private set; }
 
     /// <summary>"Create active skill" was clicked: the form is open but nothing is saved yet.</summary>
@@ -217,6 +217,7 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
         Ultimates.Reload();
         LoadEffects();
         ClearEffectForm();
+        LoadTransformation();
         _savedSet = HasActive ? SetSnapshot() : null;
         UpdateDetails();
     }
@@ -273,7 +274,7 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
         Conditions.Snapshot, UltimateSpecialId, SpecialViewId, CostumeViewText.Trim(), BgmText.Trim());
 
     public bool HasUnsavedSetChanges => IsDraft || (HasActive && _savedSet != null && _savedSet != SetSnapshot());
-    public bool HasUnsavedChanges => HasUnsavedSetChanges || HasUnsavedEffectChanges;
+    public bool HasUnsavedChanges => HasUnsavedSetChanges || HasUnsavedEffectChanges || HasUnsavedTransformationChanges;
 
     /// <summary>The set's fields from the form, or what's wrong.</summary>
     public (ActiveSkillSetInput Input, IReadOnlyList<CausalityInput> New)? BuildSet(out string error)
@@ -421,6 +422,15 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
     partial void OnSelectedEffectChanged(ActiveRowItem? oldValue, ActiveRowItem? newValue)
     {
         if (_selectingEffect || newValue == null || newValue.Id == EditingEffectId) return;
+        if (newValue.Row.EfficacyType == PatchDb.Transformation)
+        {
+            // The 103 row belongs to the Transformation section; it's never loaded into the effects form.
+            Show("That's the transformation: change or remove it in the Transformation section above.", isError: false);
+            var back = EditingEffectId is long e ? Effects.FirstOrDefault(r => r.Id == e) : null;
+            if (System.Windows.Application.Current?.Dispatcher is { } d) d.BeginInvoke(() => SelectEffectInternally(back));
+            else SelectEffectInternally(back);
+            return;
+        }
         if (HasUnsavedEffectChanges && !_dialogs.Confirm($"Effect {EditingEffectId} has unsaved changes. Discard them?", "Unsaved changes"))
         {
             var editing = Effects.FirstOrDefault(r => r.Id == EditingEffectId) ?? oldValue;
@@ -452,7 +462,7 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
     {
         string Name(CodeList? list, long id) => list?.Find(id)?.Name ?? "(unknown)";
         var sub = r.SubTargetTypeSetId is long s ? $"{s} – {SubTargets.Describe(s)}" : "NULL";
-        return new ActiveRowItem(r, $"{r.EfficacyType} – {Name(Efficacies, r.EfficacyType)}", $"{r.TargetType} – {Name(Targets, r.TargetType)}",
+        return new ActiveRowItem(r, r.EfficacyType == PatchDb.Transformation ? TransformationLabel(r) : $"{r.EfficacyType} – {Name(Efficacies, r.EfficacyType)}", $"{r.TargetType} – {Name(Targets, r.TargetType)}",
             sub, $"{r.CalcOption} – {Name(CalcOptions, r.CalcOption)}");
     }
 
@@ -583,11 +593,20 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
         if (ShowForm) Conditions.OpenBuilder();
     }
 
-    /// <summary>Ctrl+S: the set if it has changes, then the effect being edited (or added, if filled in).</summary>
+    /// <summary>Ctrl+S: the set if it has changes, the transformation if it has changes, then the effect being edited (or added, if filled in).</summary>
     public void SaveAll()
     {
-        if (HasUnsavedSetChanges) SaveSet();
-        if (!HasActive || MessageIsError) return;
+        if (HasUnsavedSetChanges)
+        {
+            SaveSet();
+            if (MessageIsError) return;
+        }
+        if (!HasActive) return;
+        if (HasUnsavedTransformationChanges)
+        {
+            SaveTransformation();
+            if (MessageIsError) return;
+        }
         if (IsEditingEffect) SaveEffect();
         else if (EfficacyId != null) AddEffect();
     }
@@ -664,7 +683,7 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
             FieldThumb => ("thumb_effect_id", Note("The effect icon, e.g. 5015 (mod 154976). Blank = NULL.")),
             FieldSe => ("effect_se_id", Note("The sound effect, e.g. 44. Blank = NULL.")),
             FieldEfficacy or "eff_val1" or "eff_val2" or "eff_val3" => EfficacyDetails(),
-            _ => (_focused, []),
+            _ => TransformationDetails() ?? (_focused, []),
         };
         DetailsTitle = d.Title;
         DetailsSections = d.Sections;

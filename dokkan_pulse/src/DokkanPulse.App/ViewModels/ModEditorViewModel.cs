@@ -69,6 +69,8 @@ public sealed partial class ModEditorViewModel : ObservableObject
         Leader = new LeaderSkillEditorViewModel(services, dialogs, BaseModId);      // shared by all forms (V3)
         SuperAttacks = new SuperAttacksEditorViewModel(services, dialogs, modId, () => SelectedTab = CardTab);
         Active = new ActiveSkillEditorViewModel(services, dialogs, modId, () => SelectedTab = CardTab);
+        // A saved transformation changes the target form's "transforms from": the switcher shows it.
+        Active.TransformationChanged = () => { if (Db.FindOwner(ModId) is { } o) Owner = o; };
         // Leader skill created or removed: the Card tab's "not made yet" note follows.
         Leader.PropertyChanged += (_, e) =>
         {
@@ -148,8 +150,12 @@ public sealed partial class ModEditorViewModel : ObservableObject
     public IReadOnlyList<FormChoice> FormChoices =>
     [
         new(BaseModId, $"Base – {Owner.Mod.DisplayName} ({BaseModId})", true, !IsForm),
-        .. Owner.Mod.FormList.Select(f => new FormChoice(f.FormId, $"Form {f.Order} – {f.DisplayName} ({f.FormId})", false, f.FormId == ModId)),
+        .. Owner.Mod.FormList.Select(f => new FormChoice(f.FormId, $"Form {f.Order} – {f.DisplayName} ({f.FormId}) ← {FromLabel(f.TransformsFrom)}", false, f.FormId == ModId)),
     ];
+
+    /// <summary>"Base" or "Form 2": what a form transforms from (V3.3), for the switcher.</summary>
+    private string FromLabel(long id) =>
+        id == BaseModId ? "Base" : Owner.Mod.FindForm(id) is { } f ? $"Form {f.Order}" : id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>"Shared by all forms …" above the Leader Skill tab, when the mod has forms.</summary>
     public string LeaderSharedNote => !HasForms ? ""

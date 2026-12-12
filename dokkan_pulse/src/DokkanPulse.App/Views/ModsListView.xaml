@@ -184,6 +184,33 @@
                                Visibility="{Binding SourceDetail, Converter={StaticResource EmptyToCollapsed}}" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Above4}"
                                Text="Both cards, categories, passive, leader skill, Super Attacks, active skill and the card identity are copied into this mod's own IDs in one save. The source isn't changed." />
+                    <!-- V3.3: the card transforms – copy only it, or its forms too (form IDs shown before anything is written) -->
+                    <Border DataContext="{Binding CopyForms}" Visibility="{Binding SourceTransforms, Converter={StaticResource BoolToVisibility}}"
+                            Padding="{StaticResource Pad8}" Margin="{StaticResource Above8}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Question}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="{StaticResource Below4}" />
+                            <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" TextWrapping="Wrap"
+                                       Visibility="{Binding Error, Converter={StaticResource EmptyToCollapsed}}" />
+                            <RadioButton Content="Copy only this card (its transformation is left out)" GroupName="NewModForms" IsChecked="{Binding IsOnlyThisCard}"
+                                         MinWidth="0" AutomationProperties.Name="Copy only this card" />
+                            <RadioButton Content="Also copy its forms (each becomes a form, with its transformation)" GroupName="NewModForms" IsChecked="{Binding IsWithForms}"
+                                         MinWidth="0" Margin="{StaticResource Above4}" AutomationProperties.Name="Also copy its forms" />
+                            <ItemsControl ItemsSource="{Binding Forms}" Focusable="False" Margin="{StaticResource Above8}"
+                                          Visibility="{Binding IsWithForms, Converter={StaticResource BoolToVisibility}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="{StaticResource Below8}">
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource FieldHeading}" TextWrapping="Wrap" />
+                                            <TextBox Text="{Binding FormIdText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}" Width="160"
+                                                     HorizontalAlignment="Left" AutomationProperties.Name="Form ID for the copied form" />
+                                            <TextBlock Text="{Binding Problem}" Style="{StaticResource ErrorText}" TextWrapping="Wrap"
+                                                       Visibility="{Binding Problem, Converter={StaticResource EmptyToCollapsed}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- From scratch: as the Card tab's Create cards -->

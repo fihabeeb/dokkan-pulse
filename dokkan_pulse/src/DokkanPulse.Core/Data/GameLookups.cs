@@ -15,6 +15,10 @@ public enum LookupKind
     PotentialBoard,
     /// <summary>sub_target_type_sets, described from their sub_target_types rows (category names where type 1).</summary>
     SubTargetSet,
+    /// <summary>transformation_type_names: the label of a transformation (battle_params idx 7), by battle_param_value (V3.3).</summary>
+    TransformationType,
+    /// <summary>effect_packs: begin / end movies of a transformation (battle_params idx 1 / 2), name with pack / scene (V3.3).</summary>
+    EffectPack,
 }
 
 /// <summary>One picker entry: "594 – Goku (Ultra Instinct)", with optional extra text (e.g. a description).</summary>
@@ -121,6 +125,8 @@ public sealed class LookupList : IPickList
                 LEFT JOIN card_categories c ON c.id = t.target_value
                 GROUP BY t.sub_target_type_set_id
                 """),
+            [LookupKind.TransformationType] = ("transformation_type_names", "SELECT battle_param_value, name, '' FROM transformation_type_names"),
+            [LookupKind.EffectPack] = ("effect_packs", "SELECT id, name, pack_name || ' / ' || scene_name FROM effect_packs"),
         };
 }
 

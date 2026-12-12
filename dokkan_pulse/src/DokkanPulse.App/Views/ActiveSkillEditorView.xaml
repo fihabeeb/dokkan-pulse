@@ -141,6 +141,69 @@
                         </StackPanel>
                     </HeaderedContentControl>
 
+                    <!-- Transformation (V3.3): the one efficacy 103 row and its nine battle_params rows -->
+                    <HeaderedContentControl Style="{StaticResource FormSection}" Header="Transformation">
+                        <StackPanel>
+                            <TextBlock Text="{Binding TransformationHint}" Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                                       Visibility="{Binding HasActive, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <StackPanel IsEnabled="{Binding HasActive}" Visibility="{Binding HasActive, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding TransformationTitle}" FontWeight="SemiBold" Margin="{StaticResource Below8}" />
+                                <TextBlock Text="{Binding TransformationNote}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="{StaticResource Below8}"
+                                           Visibility="{Binding TransformationNote, Converter={StaticResource EmptyToCollapsed}}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="{StaticResource FormGutterWidth}" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Transforms into" Tag="transform_target">
+                                                <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding TransformTargets}" SelectedId="{Binding TransformTargetId}" AutomationProperties.Name="Transforms into" />
+                                            </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Turn requirement" Tag="transform_turn">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding TransformTurnText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Turn requirement" />
+                                            </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Maximum turns (0 = permanent)" Tag="battle_param_0">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding MaxTurnsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Maximum turns (0 = permanent)" />
+                                            </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Begin movie (empty = none)" Tag="battle_param_1">
+                                                <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding EffectPacks}" SelectedId="{Binding BeginMovieId}" AutomationProperties.Name="Begin movie (empty = none)" />
+                                            </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="End movie (empty = none)" Tag="battle_param_2">
+                                                <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding EffectPacks}" SelectedId="{Binding EndMovieId}" AutomationProperties.Name="End movie (empty = none)" />
+                                            </HeaderedContentControl>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Ends if HP above % (0 = off)" Tag="battle_param_3">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EndHpAboveText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Ends if HP above % (0 = off)" />
+                                            </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Ends if HP below % (0 = off)" Tag="battle_param_4">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EndHpBelowText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Ends if HP below % (0 = off)" />
+                                            </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="End probability %" Tag="battle_param_5">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding EndProbabilityText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="End probability %" />
+                                            </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Label type" Tag="battle_param_7">
+                                                <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding TransformationTypes}" SelectedId="{Binding LabelTypeId}" AutomationProperties.Name="Label type" />
+                                            </HeaderedContentControl>
+                                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Begin BGM ID (0 = none)" Tag="battle_param_8">
+                                                <TextBox Height="{StaticResource FieldHeight}" Text="{Binding BeginBgmText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Begin BGM ID (0 = none)" />
+                                            </HeaderedContentControl>
+                                    </StackPanel>
+                                </Grid>
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Returning card" Tag="battle_param_6">
+                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding ReturningCardText, Mode=OneWay}" IsReadOnly="True"
+                                             AutomationProperties.Name="Returning card" />
+                                </HeaderedContentControl>
+                                <DockPanel Margin="{StaticResource Above8}">
+                                    <Button DockPanel.Dock="Right" Content="Remove transformation…" Command="{Binding RemoveTransformationCommand}" Style="{StaticResource DangerButton}" />
+                                    <Button Content="Save transformation" Command="{Binding SaveTransformationCommand}" Style="{StaticResource PrimaryButton}"
+                                            HorizontalAlignment="Left" ToolTip="The 103 row and its nine battle_params rows, in one save (Ctrl+S)" />
+                                </DockPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </HeaderedContentControl>
+
                     <!-- 2. Effects (active_skills) -->
                     <HeaderedContentControl Style="{StaticResource FormSection}" Header="2. Effects (active_skills)">
                         <StackPanel>

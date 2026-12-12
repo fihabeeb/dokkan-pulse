@@ -158,8 +158,12 @@ public sealed partial class NewModViewModel : ObservableObject
         _services = services;
         _created = created;
         _cancel = cancel;
+        CopyForms = new CopyFormsViewModel(() => _services.Db);
         ModIdText = Db.SuggestFreeModId().ToString();
     }
+
+    /// <summary>V3.3: "Copy only this card" / "Also copy its forms", when the card to copy transforms.</summary>
+    public CopyFormsViewModel CopyForms { get; }
 
     private PatchDb Db => _services.Db ?? throw new PatchDbException("No patches DB is open.");
 
@@ -198,12 +202,14 @@ public sealed partial class NewModViewModel : ObservableObject
             IdIsOk = check.IsOk;
             SuggestedId = check.SuggestedId;
             CheckMessage = check.IsOk ? $"{check.ModId} is free." : check.Error!;
+            CopyForms.SetRoot(check.ModId, rootIsForm: false);
         }
         catch (PatchDbException ex)
         {
             IdIsOk = false;
             SuggestedId = null;
             CheckMessage = ex.Message;
+            CopyForms.SetRoot(null, rootIsForm: false);
         }
     }
 
@@ -262,6 +268,7 @@ public sealed partial class NewModViewModel : ObservableObject
     /// <summary>The source's passive name and description are filled in, unless they were typed by hand.</summary>
     partial void OnSourceCardIdChanged(long? value)
     {
+        CopyForms.SetSource(Source, value);
         SourceDetail = "";
         if (value is not long id || CopyList is not LookupList list) return;
         SourceDetail = list.Find(PatchDb.PairBase(id))?.Detail ?? "";
@@ -330,7 +337,9 @@ public sealed partial class NewModViewModel : ObservableObject
 
                 default:
                     if (SourceCardId is not long card) { Error = "Choose the card to copy."; return; }
-                    var summary = Db.CreateModFromCopy(modId, DisplayName, PassiveName, Description, Source, card);
+                    var formIds = CopyForms.FormIds(out var formsError);
+                    if (formsError != null) { Error = formsError; return; }
+                    var summary = Db.CreateModFromCopy(modId, DisplayName, PassiveName, Description, Source, card, formIds);
                     var what = Start == NewModStart.CopyOfficial ? "official card" : "card";
                     _created(new NewModResult(modId, ModEditorViewModel.CardTab, $"Copied {what} {PatchDb.PairBase(card)}: {summary.Text}"));
                     break;

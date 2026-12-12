@@ -50,8 +50,23 @@ public sealed class ModStore(string filePath)
     {
         var mods = Load().ToList();
         if (FindOwner(mods, mod.ModId) is { } taken) throw new PatchDbException(TakenText(taken));
+        foreach (var f in mod.FormList)
+            if (FindOwner(mods, f.FormId) is { } t) throw new PatchDbException(TakenText(t));
         mods.Add(mod);
         Save(mods);
+    }
+
+    /// <summary>Adds forms to a mod in one write (a form and the forms copied with it, V3.3).</summary>
+    public ModInfo AddForms(long modId, IReadOnlyList<FormInfo> forms)
+    {
+        var mods = Load().ToList();
+        var i = mods.FindIndex(m => m.ModId == modId);
+        if (i < 0) throw new PatchDbException($"Mod {modId} isn't in the app's list.");
+        foreach (var form in forms)
+            if (FindOwner(mods, form.FormId) is { } taken) throw new PatchDbException(TakenText(taken));
+        mods[i] = mods[i] with { Forms = [.. mods[i].Forms ?? [], .. forms] };
+        Save(mods);
+        return mods[i];
     }
 
     /// <summary>Adds a form to a mod (V3).</summary>

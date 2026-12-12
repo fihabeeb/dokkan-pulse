@@ -46,9 +46,9 @@ its mod. A mod with forms shows how many it has (hover for their IDs).
   - **Copy an official card** / **Copy one of my mods / cards** – search for the card (either card of a
     pair copies both). Its passive name and description are filled in. Everything the character uses is
     copied into the new mod's own IDs in one save, and the mod opens on the Card tab with a summary.
-    The source is never changed. If the copied card transforms (its active skill has a transformation,
-    efficacy 103), it's copied as it is and the summary says "This card transforms; copying its forms
-    comes in V3.3."
+    The source is never changed. If the card transforms (its active skill has a transformation, efficacy
+    103), it asks each time whether to copy only this card or also its forms (see *Copying a character
+    that transforms*).
   - **From scratch** – TUR or LR, element, character, card name and **card identity name** (starts as the
     card name); makes both cards and starts the default 12-Ki SA on the Super Attacks tab.
   - **Passive only** – just the mod and its passive set (as in V1).
@@ -67,7 +67,8 @@ A mod can have **forms**: the characters it transforms into (e.g. 149966 Gogeta 
 form is a full second character with its own **form ID** – 6 digits starting with **4** – and all its rows
 use that ID exactly like a mod's (cards `<form>0` / `<form>1`, passive set `<form>`, prefix IDs …).
 
-- The bar above the tabs switches between **Base** and **Form 1**, **Form 2** … (name and ID). The tab you
+- The bar above the tabs switches between **Base** and **Form 1**, **Form 2** … (name, ID, and what it
+  transforms from, e.g. "Form 1 – SSB Gogeta (449966) ← Base"). The tab you
   were on stays open. If anything on the screen isn't saved, it asks first, as when leaving the mod.
 - With a form selected, **Card, Categories, Super Attacks, Active Skill** and **Passive** show and change
   only that form's rows. The header (passive name, display name, description) is the form's own passive
@@ -81,8 +82,8 @@ use that ID exactly like a mod's (cards `<form>0` / `<form>1`, passive set `<for
     DBs, and also against `battle_params`, `card_unique_infos` and `card_unique_info_set_relations`, and
     against your other mods and forms;
   - a **display name** for the app;
-  - **Transforms from** – the base or another form (default: the one shown). Saved now, used by the
-    transformation in a later version;
+  - **Transforms from** – the base or another form (default: the one shown). Saving a transformation
+    (below) updates it;
   - the form's **passive name** and **description** (filled in from the transforming form, or from the
     copied card; change them as needed);
   - **Start from** – how the form starts, the same choices as New mod:
@@ -98,8 +99,51 @@ use that ID exactly like a mod's (cards `<form>0` / `<form>1`, passive set `<for
       12-Ki SA is started.
 
   **Create form** writes everything in one save with a backup first and opens the form on its Card tab
-  with a summary. The base and the copied card are never changed.
-- The transformation itself (the active skill that transforms) and deleting forms come in later versions.
+  with a summary. The base and the copied card are never changed. When the copied card transforms, it
+  asks whether to copy its forms too, as New mod does.
+- Deleting forms comes in a later version (V3.4).
+
+### The transformation
+
+The **Transformation** section on the Active Skill tab (of the base and of every form) makes the form
+transform into another one with its active skill. It's enabled once the active skill has been saved.
+
+- **Transforms into** – one of this mod's forms (name + ID). From a form the base can be chosen too (a
+  form that turns back into the base); saving asks first.
+- **Turn requirement** – default **1**.
+- The battle params: **Maximum turns** (0 = permanent), **Begin / End movie** (`effect_packs`, empty = none),
+  **Ends if HP above / below %** and **End probability %** (0 = off, 0–100), **Label type** (1
+  Transformation, 2 Special Fusion, 3 Fusion …), **Begin BGM ID** (0 = none). The **Returning card** is
+  always this form's own awakened card. The panel on the right explains each field.
+- **Save transformation** (or Ctrl+S) writes, in one save with a backup first, one efficacy **103** row in
+  this active skill (target 1, calc 0, sub-target 0, `eff_val1` = the target's awakened card, `eff_val2` =
+  turn, `eff_val3` = this form's ID) and nine own `battle_params` rows (`param_no` = this form's ID, idx
+  0–8, IDs `<form>`, `1<form>` … `8<form>`). It also sets the target's *transforms from*. Saving again
+  updates the same rows; there's only ever one transformation per active skill.
+- **Remove transformation…** asks, then deletes the 103 row and the form's own nine `battle_params` rows.
+- In the effects table the 103 row shows as **Transformation → *form name* (*ID*)**. It can't be changed or
+  deleted from the effects form; use the section.
+- A transformation made outside the app that uses another `param_no` (or one that exists in neither DB)
+  is shown with a note; saving gives the form its own nine rows.
+
+### Copying a character that transforms
+
+When the card you copy (New mod, or Add form's copy starts) has a transformation, the app asks:
+
+- **Copy only this card** – copied as before, without its 103 row (it would point to the source's form);
+  the summary says so. Its other active effects are copied.
+- **Also copy its forms** – the app follows the transformation chain (each 103 row's `eff_val1` is the
+  next character's awakened card, found in whichever DB has it) and lists every character with a
+  suggested **form ID** (checked as you type; change them before creating). On Create, each becomes a
+  form of the mod, copied like Add form's copy (its own IDs, the base's leader skill, its own identity),
+  and every transformation is written again pointing to the **new** forms, with its battle params copied
+  from the source (idx 6 = the new returning card). If the source's params exist in neither DB (e.g. my
+  149966), the defaults are used and the summary says so. A character that's already in the copy (e.g. a
+  form that turns back into the base) is pointed to, not copied again. More than 10 forms stops with a
+  message.
+
+Everything is one save with a backup first, and the source is never changed. The summary lists each form
+and transformation.
 
 ## The editor's tabs
 
@@ -118,8 +162,9 @@ explains the field you're in. Every ID is picked by the app from the mod's ID.
   (style, Ki to launch, animation, bonuses, conditions) and its effects. **+ Add SA** starts the next one
   (12 Ki first, then 18 Ki Hyper). **Delete SA** removes the SA, its effects and its card rows.
 - **Active Skill** – the active skill (name, texts, turn, uses, attack, animation, conditions), the mod's
-  own ultimate special if wanted, and its effects. The card row goes on the awakened card automatically.
-  **Remove active skill** deletes it (and asks separately about the own ultimate special).
+  own ultimate special if wanted, its **Transformation** (see *The transformation*) and its effects. The card
+  row goes on the awakened card automatically. **Remove active skill** deletes it, with its transformation
+  (and asks separately about the own ultimate special).
 - **Passive** – the passive rows, as below.
 
 Conditions on every tab use the same **Builder…** (see *Conditions and the builder*). Conditions a tab

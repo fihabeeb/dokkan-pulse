@@ -57,11 +57,18 @@ public sealed partial class AddFormViewModel : ObservableObject
         TransformsFromList = new PickItemList(items, "(not this mod or one of its forms)");
 
         DisplayName = $"Form {mod.FormList.Count + 1}";
+        _lastFormOfMod = mod.FormList.LastOrDefault()?.FormId;
+        CopyForms = new CopyFormsViewModel(() => _services.Db);
         FormIdText = db.SuggestFormId(modId).ToString();
         TransformsFromId = transformsFrom;
     }
 
     public long ModId { get; }
+
+    private readonly long? _lastFormOfMod;
+
+    /// <summary>V3.3: "Copy only this card" / "Also copy its forms", when the card to copy transforms.</summary>
+    public CopyFormsViewModel CopyForms { get; }
 
     /// <summary>The base mod and its forms, for "Transforms from".</summary>
     public PickItemList TransformsFromList { get; }
@@ -88,6 +95,7 @@ public sealed partial class AddFormViewModel : ObservableObject
             IdIsOk = check.IsOk;
             SuggestedId = check.SuggestedId;
             CheckMessage = check.IsOk ? $"{check.FormId} is free." : check.Error!;
+            CopyForms.SetRoot(check.FormId, rootIsForm: true);
         }
         catch (PatchDbException ex)
         {
@@ -152,6 +160,7 @@ public sealed partial class AddFormViewModel : ObservableObject
     /// <summary>A picked card: its passive set name / description are filled in, unless they were typed over.</summary>
     partial void OnSourceCardIdChanged(long? value)
     {
+        CopyForms.SetSource(Source, value);
         SourceDetail = "";
         if (value is not long id || CopyList is not LookupList list) return;
         SourceDetail = list.Find(PatchDb.PairBase(id))?.Detail ?? "";
@@ -217,6 +226,9 @@ public sealed partial class AddFormViewModel : ObservableObject
             case FormStart.CopyOfficial or FormStart.CopyMine when SourceCardId == null:
                 Error = "Choose the card to copy.";
                 return;
+            case FormStart.CopyOfficial or FormStart.CopyMine when CopyForms.FormIds(out var formsError) is var _ && formsError != null:
+                Error = formsError;
+                return;
             case FormStart.FromScratch:
                 if (NewElementId is not { } el || !CardDefaults.IsValidElement(el)) { Error = "Choose an element (10–14 Super, 20–24 Extreme)."; return; }
                 if (NewCharacterId is not { } ch) { Error = "Choose a character."; return; }
@@ -254,7 +266,8 @@ public sealed partial class AddFormViewModel : ObservableObject
                 default:
                 {
                     var card = SourceCardId!.Value;
-                    var (form, summary) = _db.AddFormFromCopy(ModId, formId, DisplayName, from, PassiveName, Description, Source, card);
+                    var (form, summary) = _db.AddFormFromCopy(ModId, formId, DisplayName, from, PassiveName, Description, Source, card,
+                        CopyForms.FormIds(out _));
                     var what = Start == FormStart.CopyOfficial ? "official card" : "card";
                     _created(new NewModResult(form.FormId, ModEditorViewModel.CardTab,
                         $"Created form {form.FormId} \"{form.DisplayName}\" by copying {what} {PatchDb.PairBase(card)}: {summary.Text}"));

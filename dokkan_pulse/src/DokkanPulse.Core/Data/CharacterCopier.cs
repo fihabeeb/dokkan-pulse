@@ -35,8 +35,11 @@ public sealed record CopySummary
     /// <summary>Where the own card identity came from (V3.2), for the Card tab.</summary>
     public string IdentityNote { get; init; } = "";
 
-    /// <summary>The copied active skill transforms (an efficacy 103 effect).</summary>
+    /// <summary>The source's active skill transforms (an efficacy 103 effect). Its 103 row is never copied as it is.</summary>
     public bool Transforms { get; init; }
+
+    /// <summary>With "Also copy its forms" (V3.3): one line per copied form and per transformation.</summary>
+    public IReadOnlyList<string> FormLines { get; init; } = [];
 
     /// <summary>Things worth knowing (cards with different passives, a missing source row …).</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
@@ -59,7 +62,8 @@ public sealed record CopySummary
                 "own card identity",
             };
             var text = string.Join(", ", parts);
-            return Notes.Count == 0 ? text : text + ". " + string.Join(" ", Notes);
+            if (Notes.Count > 0) text += ". " + string.Join(" ", Notes);
+            return FormLines.Count == 0 ? text : text + "\n" + string.Join("\n", FormLines);
         }
     }
 
@@ -163,9 +167,12 @@ public sealed partial class PatchDb
     /// effects, card rows) and the active skill, all in the new mod's IDs. The passive set gets
     /// <paramref name="passiveName"/> / <paramref name="description"/> (every passive row gets the name, as in V1).
     /// Refuses, writing nothing, if any new ID exists in either DB or a condition exists in neither.
+    /// V3.3: a transformation (103) of the source is left out ("Copy only this card"); with <paramref name="formIds"/>
+    /// ("Also copy its forms", one ID per <see cref="TransformChain"/> character) the forms are copied too and every
+    /// transformation re-pointed to them, all in the same save.
     /// </summary>
     public CopySummary CreateModFromCopy(long modId, string displayName, string passiveName, string description,
-        CopySource source, long cardId)
+        CopySource source, long cardId, IReadOnlyList<long>? formIds = null)
     {
         if (IdAllocator.ValidateNewModId(modId.ToString(CultureInfo.InvariantCulture), out _) is { } formatError)
             throw new PatchDbException(formatError);
@@ -173,7 +180,14 @@ public sealed partial class PatchDb
         passiveName = RequireName(passiveName);
 
         var now = _clock.Timestamp();
-        var plan = PlanCopy(modId, passiveName, description, source, cardId, now);
+        List<FormInfo> forms = [];
+        CopyPlan plan;
+        if (formIds == null) plan = PlanCopy(modId, passiveName, description, source, cardId, now);
+        else
+        {
+            plan = PlanCopyWithForms(modId, null, passiveName, description, source, cardId, formIds, now, out var chain, out var from);
+            forms = [.. chain.Select((f, k) => new FormInfo(f.Id, f.Name, k + 1, from.GetValueOrDefault(f.Id, modId), now, f.IdentityNote))];
+        }
 
         if (FirstTakenId(plan) is { } taken) throw new PatchDbException(taken);
         var check = CheckNewModId(modId.ToString(CultureInfo.InvariantCulture));
@@ -185,7 +199,7 @@ public sealed partial class PatchDb
         });
 
         var mod = new ModInfo(modId, string.IsNullOrWhiteSpace(displayName) ? $"{passiveName} – {modId}" : displayName.Trim(), now,
-            IdentityFrom: plan.Summary.IdentityNote);
+            forms.Count > 0 ? forms : null, plan.Summary.IdentityNote);
         try
         {
             _mods.Add(mod);
@@ -217,7 +231,7 @@ public sealed partial class PatchDb
     /// (a form, V3.2) the source's leader skill isn't copied and the cards use that leader skill (the base mod's).
     /// </summary>
     private CopyPlan PlanCopy(long modId, string passiveName, string description, CopySource source, long cardId, string now,
-        long? sharedLeaderSetId = null)
+        long? sharedLeaderSetId = null, bool withForms = false)
     {
         using var reader = new SourceReader(this, source);
         var (src0, src1) = reader.Pair(cardId);
@@ -391,11 +405,19 @@ public sealed partial class PatchDb
             notes.Add($"Active skill {Id(activeLink.Row, "active_skill_set_id")} wasn't found in either DB; no active skill copied.");
         var activeRows = new List<(string, Dictionary<string, object?>)>();
         var activeEffects = 0;
+        IReadOnlyDictionary<string, object?>? transformation = null;
         if (activeSet != null)
         {
             activeRows.Add(("active_skill_sets", Copy("active_skill_sets", activeSet.Row, ("id", modId))));
             foreach (var e in Sorted(reader.RowsIn(activeSet.Db, "active_skills", "active_skill_set_id", activeSet.Id)))
             {
+                // The transformation (103) points to the source's form: never copied as it is (V3.3). With its forms,
+                // a new one pointing to the copied form is written instead.
+                if (Id(e.Row, "efficacy_type") == Transformation)
+                {
+                    transformation ??= e.Row;
+                    continue;
+                }
                 activeRows.Add(("active_skills", Copy("active_skills", e.Row, ("id", Next("active_skills")), ("active_skill_set_id", modId))));
                 activeEffects++;
             }
@@ -424,9 +446,10 @@ public sealed partial class PatchDb
         }
         if (repointed > 0) notes.Add($"{repointed} \"cancel ability\" effect(s) now cancel the copy's own passive / active skill.");
 
-        // A transformation (efficacy 103) is copied as it is for now; copying the forms it points to is V3.3.
-        var transforms = activeRows.Any(r => r.Item1 == "active_skills" && Id(r.Item2, "efficacy_type") == Transformation);
-        if (transforms) notes.Add(TransformNote);
+        var transforms = transformation != null;
+        if (transforms && !withForms)
+            notes.Add($"Its transformation (into card {Id(transformation!, "eff_val1")}) was left out: it would point to the source's form. " +
+                      "Its other active effects were copied.");
 
         rows.AddRange(cardRows);
         rows.AddRange(categoryRows);
@@ -456,7 +479,7 @@ public sealed partial class PatchDb
             Transforms = transforms,
             Notes = notes,
         };
-        return new CopyPlan(rows, summary);
+        return new CopyPlan(rows, summary, transformation);
     }
 
     /// <summary>
@@ -553,9 +576,9 @@ public sealed partial class PatchDb
     /// <summary>efficacy_type of an active skill transformation (V3).</summary>
     public const long Transformation = 103;
 
-    public const string TransformNote = "This card transforms; copying its forms comes in V3.3.";
-
-    private sealed record CopyPlan(List<(string Table, Dictionary<string, object?> Row)> Rows, CopySummary Summary);
+    /// <summary>A copy's rows, its summary, and the source's 103 row (left out of the rows; null when it has none).</summary>
+    private sealed record CopyPlan(List<(string Table, Dictionary<string, object?> Row)> Rows, CopySummary Summary,
+        IReadOnlyDictionary<string, object?>? Transformation = null);
 
     /// <summary>A row read from one of the DBs, with which DB and its ID.</summary>
     private sealed record SourceRow(SqliteConnection Db, long Id, IReadOnlyDictionary<string, object?> Row);
