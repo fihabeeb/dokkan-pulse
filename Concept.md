@@ -142,6 +142,7 @@ Reusing the game's built-in conditions:
 - Passive form defaults (2.0.1): `exec_timing_type` **1**, `target_type` **1**, `calc_option` **2**. *Clear* and adding a row reset the form to these defaults.
 - Changing `efficacy_type` resets the eff values to 0 and `efficacy_values` to `{}` (not when a row or template is loaded).
 - `passive_skill_effect_id`: 0 / empty = none = **NULL** in the DB, never 0.
+- **Super Attack effects (`specials`) and active skill effects (`active_skills`)** use the same defaults as passives (decided): `target_type` **1**, `calc_option` **2**, sub-target 0, values 0, `efficacy_values` `{}`; Clear / adding a row reset to them; changing the efficacy resets the values. (The transformation's 103 row is separate: target 1, calc 0.)
 - `created_at` / `updated_at` don't matter to the game, but **every row the app writes gets the accurate current date and time**, so I can track mod history.
   - Format matches the real datetimes already in the DB: `YYYY-MM-DD HH:MM:SS` (e.g. `2026-11-30 17:09:00`).
   - `created_at` is set when a row is added; `updated_at` is set when it's added and again every time it's edited.
@@ -223,6 +224,8 @@ Data problems found in `mine 2.sqlite` (to fix by hand or in a later version; V1
   - Cause: mods `120000` and `420000` use IDs the game already has. Those mods need new IDs.
 - [ ] 35 `passive_skills` IDs in my DB also exist in the game (e.g. `4572`, `4600`, `1004572`, `3003525`), plus sets `3525`, `3526`, `4572`, `4600`. Check whether these are deliberate edits of official cards; if not, they overwrite official passives.
 - [ ] `target types.txt` has no type 11, but efficacy 125 (HP Damage) and 126 (Reflect Damage) say to use target type 11 for enemies.
+- [ ] Active skill 149966 (103) points to `battle_params` 149966, which is in neither DB. Most of my other transformations reuse official params (1637, 1780, 1661 …) whose returning card is an unrelated official card; fine while permanent, wrong if they ever get a turn limit.
+- [ ] 73 `card_unique_info_id` values used by my cards exist in **neither** DB (e.g. `120000`, `137523`, `143972`, `424282`, `4141`). Those cards have no identity name; give them `card_unique_infos` rows (V3 does this for new mods/forms only).
 
 ## Open Questions
 - (none right now)
@@ -346,3 +349,104 @@ Worked out from the element (official cards follow these almost without exceptio
 ### Super Attacks on both cards (decided)
 - The 1 card automatically gets the **same SAs** as the 0 card: its own `card_specials` rows pointing to the **same** `special_set_id` (so the effects are shared, not duplicated).
 - Only `view_id` differs per card: the 1 card defaults to the 0 card's `view_id` **+1** (195 of my SA pairs; 148 use the same view, 22 use +2), and can be changed.
+
+
+# V3 – Active Skill Transformations
+
+Goal: a mod can have **forms** it transforms into through its active skill (efficacy **103**), e.g.
+149966 Gogeta → 449966 SSB Gogeta. Passive / standby / giant-form / exchange transformations are not in V3.
+
+## How the game does it (from `database_decrypted.db`, 144 official active transformations)
+
+- **One `active_skills` row** in the transforming card's active skill set: `efficacy_type` 103,
+  `eff_val1` = transformed card ID (the awakened `…1` card), `eff_val2` = turn requirement (1 in 100 rows,
+  0 in 44), `eff_val3` = `battle_params.param_no`. Always target 1, calc 0, sub-target 0, `efficacy_values` `{}`.
+  The set can also hold other effects (Ki, heal, ATK …) next to the 103 row.
+- **`battle_params`**: 9 rows per transformation (`param_no` + `idx` 0–8, `value`), see `codes\battle params.txt`:
+
+| idx | Meaning | Official use |
+|---|---|---|
+| 0 | Maximum turns (0 = permanent) | mostly 0 |
+| 1 / 2 | Begin / end movie (`effect_packs.id`) | mostly 0 |
+| 3 / 4 / 5 | Ends if HP above / HP below / probability | mostly 0 |
+| 6 | Returning card ID | the transforming card (138 of 144) |
+| 7 | Label type (`transformation_type_names.battle_param_value`: 1 Transformation, 2 Special Fusion, 3 Fusion, … 34) | 1 most |
+| 8 | Begin BGM ID | mostly 0 |
+
+- The transformed form is a **full second character**: its own two cards, passive set, categories, SAs,
+  and optionally its own active skill. `transformation_descriptions` exists but is **not used** (decided).
+
+## What my mods look like (from `mine 2.sqlite`, ~55 active transformations)
+
+- Form card IDs start with **4** instead of 1: mod 149966 (cards 1499660/1) → form mod **449966** (cards
+  4499660/1) with its own passive set 449966, SA, categories and own active skill 449966; its
+  `leader_skill_set_id` stays the base mod's (149966).
+- Later forms go up by 10,000 (464933 → 474933 → 484933).
+- Most reuse an official `param_no` (1637, 1780, 1661 …) — fine while permanent, but their returning card
+  (idx 6) is some unrelated official card. Some use `param_no` = mod ID, with `battle_params.id` in the
+  mod prefix scheme (184629 → ids 1846290 … 1846298). Mod 149966 points to `param_no` 149966, which exists
+  in **neither** DB (added to To Do).
+
+## V3 Decisions
+
+### Forms inside the mod (decided)
+- The mod editor gets a **form switcher**: *Base*, *Form 1*, *Form 2* … Each form has its own **Card,
+  Categories, Passive, Super Attacks, Active Skill** tabs, working exactly like the base's. **Leader
+  Skill** is shared: forms' cards use the base mod's `leader_skill_set_id`.
+- A form is stored in the app's mod entry (mods.json) as a list of forms, each with its own form mod ID.
+- A form can itself transform into a later form (chains), through its own active skill.
+- **Delete mod** also deletes all its forms. Deleting one form asks first and also removes the
+  transformation rows that point to it.
+
+### Form IDs (decided)
+- **Form card IDs must start with 4.** The form gets its own 6-digit form mod ID; all its rows (cards,
+  passives, SAs, categories, active skill …) use the normal mod-ID scheme with that ID.
+- Suggested: form 1 = the mod ID with its first digit changed to **4** (149966 → 449966, 126782 →
+  426782); each later form +10,000 (449966 → 459966). If the base mod already starts with 4, form 1 is
+  +10,000. Always editable, must start with 4, checked free in **both** DBs like a new mod ID.
+
+### Creating a form (decided)
+- **+ Add form** asks for the form ID (see above) and how to start, like New mod:
+  1. **From the transforming form** (default) – copies its two cards (rarity, element, character, stats,
+     links) with the new IDs; empty passive set and the default 12-Ki SA.
+  2. **Copy an official card** / **Copy one of my mods / cards** – everything that character uses (cards,
+     categories, passive, SAs, active skill) is copied into the form's own IDs, exactly like New mod's copy.
+  3. **From scratch** – TUR / LR defaults, as New mod.
+- Whatever the start: `passive_skill_set_id` = form mod ID, `leader_skill_set_id` = **base** mod ID.
+  Everything is then editable on the form's tabs.
+
+### Copying a character that has transformations (decided)
+- When New mod (or Add form) copies a card whose active skill transforms (103), the app **asks each time**:
+  copy only this card, or also its forms. With forms: each form becomes a form of the new mod (IDs suggested
+  as above, all checked), and every transformation is re-pointed to the new forms with its own battle
+  params; the official / source rows are never changed.
+
+### Card identity (`card_unique_infos`) (decided – applies to new mods and forms)
+- Every new mod and every form gets **its own real identity row**: `card_unique_infos.id` = the mod / form
+  ID, and both of its cards use `card_unique_info_id` = that ID. (My older forms already point to
+  their own ID, e.g. 449966, but most never had the row – see To Do.)
+- `card_unique_infos` has `id`, `name`, `kana`, `created_at`, `updated_at`.
+  - **Copying a card**: duplicate the source card's identity (name + kana) into the new row.
+  - **From scratch / From the transforming form**: name typed on the Card tab (default: the card name;
+    from the transforming form, a copy of its identity), kana copied when there is one, else NULL.
+- Its `card_unique_info_set_relations` (the sets the identity belongs to) are copied too, with prefix IDs
+  (`modID`, `1modID` …).
+- The identity name is editable on the Card tab; deleting the mod / form deletes its identity row and
+  relations. The ID check covers `card_unique_infos` and `card_unique_info_set_relations` in both DBs.
+
+### The transformation (on the transforming form's Active Skill tab)
+- A **Transformation** section: *Transforms into* (picker of this mod's forms), turn requirement
+  (default **1**), and the battle params below. Saved as the 103 row in that form's active skill set
+  (made if missing), next to any other active effects.
+- **Own `battle_params` rows, always** (decided): `param_no` = the transforming form's mod ID,
+  `battle_params.id` in the prefix scheme (idx 0 → mod ID, idx n → n‖mod ID). Fields with defaults:
+  maximum turns **0** (permanent), begin/end movie **0**, end-if-HP-above / below / probability **0**,
+  returning card = the transforming form's awakened card (filled automatically), label type **1**
+  (picker over `transformation_type_names`), begin BGM **0**.
+- `card_active_skills` stays on the awakened card only (as V2). The form's own active skill (if any) goes
+  on the form's awakened card.
+
+### Not in V3
+- Passive transformations (103 in `passive_skills`), standby / finish skills, giant form (79),
+  reversible exchange (131), Dokkan awakening routes, `transformation_descriptions`.
+- Editing pre-app mods' forms.

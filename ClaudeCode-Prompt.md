@@ -12,38 +12,57 @@ This file is rewritten for each new task. Do the **Current task** below, followi
 
 ## Current task
 
-**Version 2.0.3 – sub-target dropdown on the Passive tab.** Work on `main`.
+**V3.1 – Forms inside the mod** (first milestone of *V3 – Active Skill Transformations*). Work on `main`.
 
-At the moment the Passive tab's **Sub-target set** (`sub_target_type_set_id`) is a plain TextBox
-(`ModEditorView.xaml`, bound to `SubTargetText` in `ModEditorViewModel`). Make it work the same way as the
-Leader Skill tab's sub-target field (`LeaderSkillEditorView.xaml` / `LeaderSkillEditorViewModel`):
+Read the whole **V3** section of `Concept.md` and the **V3 Build Plan** in `BuildPlan.md` first. This
+milestone is only the *forms structure*; Add form's starting points, identities, the transformation
+section and deleting come in V3.2–V3.4. Don't build those yet, but don't design anything that blocks them.
 
-### 1. The dropdown
-- Replace the TextBox with a `CodePicker` using a `SubTargetPickList` built from `services.Game?.SubTargetSets`
-  (same list as Leader Skill and Active Skill: "0 – no sub-target" plus the game's sets, searchable by
-  number or name).
-- Under it, the same caption line as on the Leader Skill tab: the chosen set's description
-  (e.g. 329 → "Super Heroes" for category sets).
-- Turn the view model's `SubTargetText` string into a `long? SubTargetId` like the leader tab (keep a
-  read-only description property for the caption). Update everything that used the text: building the row
-  for save, loading a row, Clear / defaults, Copy to new, templates (save and load), and validation.
-- Default stays **0** (new form, Clear, after Add as new row, as in 2.0.1).
+### 0. First, commit the docs
+`Concept.md`, `BuildPlan.md` and `ClaudeCode-Prompt.md` have uncommitted changes (the V3 plan and this
+prompt). Commit them as they are, on their own, **before** any code: `Docs: V3 plan (active skill
+transformations)`. Don't change their content.
 
-### 2. IDs not in the game DB
-- A row or template whose sub-target ID isn't in the game DB's `sub_target_types` must still load and save
-  unchanged (no silent change to 0). Show it the way the leader picker shows a missing ID (the
-  "(not in the game DB's sub_target_types)" text). If the game DB isn't loaded, the picker still accepts
-  typed numbers.
+### 1. Forms in `mods.json` (`ModStore`)
+- A mod gets a list of **forms**: form mod ID (6 digits, starts with 4), display name, order, and which
+  form it transforms from (base or another form — stored now, used in V3.3).
+- Old `mods.json` files (no forms) load unchanged; saving keeps the existing fields and format.
+- Backups keep copying `mods.json` with the DB as now.
 
-### 3. Details panel and table
-- When the field is focused/chosen, the right-hand details panel explains the chosen set, like the Leader
-  Skill tab does (set ID + description).
-- In the passive rows table, show the sub-target as `<id> – <name>` like the leader table (0 → "0 – no
-  sub-target"), and keep **Search rows** matching on the ID (and now the name too).
+### 2. Form IDs (`IdAllocator` / `ModIdCheck`)
+- **Suggest**: form 1 = the mod ID with its first digit changed to **4** (149966 → 449966, 126782 → 426782);
+  each later form = the previous form's ID +10,000 (449966 → 459966). If the base mod already starts with 4,
+  form 1 = mod ID +10,000. Skip suggestions that aren't free; stay 6 digits starting with 4.
+- **Check** a form ID exactly like a new mod ID (every V1/V2 table, both DBs) **plus** `battle_params`
+  (`param_no` and the prefix-scheme `id`s), `card_unique_infos` and `card_unique_info_set_relations`; also
+  refuse an ID that's already a mod or form in `mods.json`. Must be 6 digits and start with 4.
+  (Add the three new tables to the normal mod-ID check too.)
+
+### 3. Form switcher in the editor
+- Above the tabs: a switcher **Base · Form 1 · Form 2 …** (form display name + ID), and **+ Add form…**.
+- **+ Add form…** (V3.1 version): asks for the form ID (suggested, editable, checked as above), a display
+  name, and which form it transforms from (default: the form currently shown). It then creates the form
+  **from the transforming form**: copies its two cards with the new IDs (`modID×10` / `+1`),
+  `passive_skill_set_id` = form ID, `leader_skill_set_id` = **base** mod ID; creates the form's own empty
+  passive set (name / description from the transforming form, editable) and the default 12-Ki SA, like From
+  scratch. One save, backup first. (The other starting points and the identity row come in V3.2 — for now
+  keep the copied cards' `card_unique_info_id`.)
+- When a form is selected, **Card, Categories, Passive, Super Attacks, Active Skill** show and edit only
+  that form's rows (all IDs from the form ID); the mod header (name, passive name, description) shows the
+  form's passive set. **Leader Skill** stays the base mod's and says it's shared by all forms.
+- Unsaved-changes prompts work when switching forms like when switching tabs / leaving the mod.
+- The mods list shows how many forms a mod has; searching a form ID finds its mod.
+
+### 4. Safety
+- Never touch the base's rows from a form tab (and the reverse). Delete mod / deleting a form are V3.4 —
+  until then, **Delete mod… is disabled** for a mod with forms, with a note saying it comes next.
 
 ### Then
-- Tests: picker list contents/default 0; load → save round-trip keeps the ID (including an ID missing from
-  the game DB); Clear / Add / Copy to new / templates use the new property; table text and search by name.
-- Update `HowToUse.md` (Passives section: the sub-target dropdown).
-- Also add `Concept.md`, `BuildPlan.md`, `ClaudeCode-Prompt.md` and `SideQuest-UI.md` to the commit (they have uncommitted / untracked changes I want in the repo). Don't change their content.
-- Version **2.0.3**, republish `release\DokkanPulse.exe`, commit on `main`, tag `v2.0.3`. Then stop.
+- Tests: form ID suggestions (incl. base starting with 4, taken IDs skipped) and checks (both DBs, new
+  tables, IDs already in mods.json); old mods.json loads; Add form writes exactly the expected cards /
+  passive set / SA rows and nothing for the base; every tab reads and writes only the selected form's IDs;
+  Leader shared.
+- Update `HowToUse.md` (new *Forms* section).
+- Commit on `main` as `V3.1: Forms inside the mod`. **Don't** change the version, tag or republish
+  `release\DokkanPulse.exe` (that happens when V3 is finished); tell me how to try it in the sandbox.
+  Then stop.

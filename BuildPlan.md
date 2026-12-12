@@ -172,3 +172,32 @@ Each tab uses the V1 patterns: form + table, code dropdowns with the details pan
 ## Not in V2
 - Transformations / standby / exchange (`battle_params`, card awakening routes), link skill creation, new categories, Dokkan awakening paths, EZA.
 - Editing mods made before the app (still new mods only).
+
+
+# V3 Build Plan – Active Skill Transformations
+
+See *V3 – Active Skill Transformations* in `Concept.md`.
+
+## New / extended modules
+
+| Module | Job |
+|---|---|
+| `ModStore` (extended) | A mod holds a list of forms (form mod ID, display name, order); old mods.json loads with no forms. |
+| `IdAllocator` / `ModIdCheck` (extended) | Suggest form IDs (first digit → 4, then +10,000); must start with 4; checked free in both DBs across every V1–V3 table incl. `battle_params`. |
+| `GameReference` (extended) | `transformation_type_names`, `effect_packs` (movies), BGM IDs for pickers; `battle_params` IDs. |
+| `Transformations` | Read / write the 103 row + 9 `battle_params` rows (prefix IDs), one save, backup first; delete both with the form or the transformation. |
+| `FormCopier` | New form from the transforming form's cards, or from any official / my card via `CharacterCopier` (passive set = form ID, leader = base mod ID); copying a character with forms (asked each time) re-creates them as forms with re-pointed transformations. |
+| `Identities` | Own `card_unique_infos` row (id = mod / form ID) + copied `card_unique_info_set_relations` (prefix IDs) for every new mod and form. |
+
+## Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| V3.1 | **Forms in the mod**: mods.json forms list, form ID suggestion + checks, form switcher in the editor, all existing tabs work per form (Leader shared). | Add Form 1 to a sandbox mod; its tabs read/write only its own IDs; base untouched. |
+| V3.2 | **Add form + identities**: start from the transforming form / copy official / copy mine / from scratch; own `card_unique_infos` row for every new mod and form (+ set relations); SA and active effect defaults (target 1, calc 2). | Form cards 4…0/4…1 correct for each start; identity row exists with id = form ID; copying a transforming card asks about its forms and copies them. |
+| V3.3 | **Transformation section** on the Active Skill tab: target form, turn requirement, battle params form with pickers + defaults. | Writes one 103 row + 9 `battle_params` rows like the official ones (tests compare with game rows such as param 1637's layout). |
+| V3.4 | **Delete**: delete a form (and the transformations pointing to it), delete mod removes all forms and their battle params. | Nothing of the form left; base intact; built-in rows never touched. |
+| V3.5 | **End-to-end**: a base that transforms into Form 1 (permanent) and one that transforms for N turns and reverts; export, format, patch, **play in-game**. | Both transform and (the second) revert correctly in battle. |
+
+## Not in V3
+- See *Not in V3* in `Concept.md`.
