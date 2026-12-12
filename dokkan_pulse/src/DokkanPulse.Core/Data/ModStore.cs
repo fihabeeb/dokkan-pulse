@@ -76,6 +76,19 @@ public sealed class ModStore(string filePath)
         Save(mods);
     }
 
+    /// <summary>Sets where a mod's or form's own card identity came from (V3.2); nothing when the ID isn't in the list.</summary>
+    public void SetIdentityFrom(long id, string note)
+    {
+        var mods = Load().ToList();
+        var owner = FindOwner(mods, id);
+        if (owner == null) return;
+        var i = mods.FindIndex(m => m.ModId == owner.Mod.ModId);
+        mods[i] = owner.Form is { } f
+            ? mods[i] with { Forms = [.. mods[i].Forms!.Select(x => x.FormId == f.FormId ? x with { IdentityFrom = note } : x)] }
+            : mods[i] with { IdentityFrom = note };
+        Save(mods);
+    }
+
     /// <summary>Takes a form off its mod's list (undoing a failed Add form).</summary>
     public void RemoveForm(long modId, long formId)
     {

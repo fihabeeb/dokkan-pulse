@@ -12,57 +12,64 @@ This file is rewritten for each new task. Do the **Current task** below, followi
 
 ## Current task
 
-**V3.1 – Forms inside the mod** (first milestone of *V3 – Active Skill Transformations*). Work on `main`.
+**V3.2 – Add form starting points, own card identities, effect defaults.** Work on `main`.
 
-Read the whole **V3** section of `Concept.md` and the **V3 Build Plan** in `BuildPlan.md` first. This
-milestone is only the *forms structure*; Add form's starting points, identities, the transformation
-section and deleting come in V3.2–V3.4. Don't build those yet, but don't design anything that blocks them.
+Read the **V3** section of `Concept.md` (*Creating a form*, *Card identity*, and *Fixed / default values*
+in V1) and the V3 Build Plan first. V3.1 (forms, switcher, Add form from the transforming form) is done.
 
-### 0. First, commit the docs
-`Concept.md`, `BuildPlan.md` and `ClaudeCode-Prompt.md` have uncommitted changes (the V3 plan and this
-prompt). Commit them as they are, on their own, **before** any code: `Docs: V3 plan (active skill
-transformations)`. Don't change their content.
+### 1. Add form: all starting points
+**+ Add form…** asks, after the form ID / name / transforms-from, how to start — the same choices and
+pickers as New mod:
+1. **From the transforming form** (default) – as V3.1.
+2. **Copy an official card** (game DB) / **Copy one of my mods / cards** (patches DB) – reuse
+   `CharacterCopier`: everything the character uses (both cards, categories, passive set + rows + own
+   conditions, SAs + effects + card rows, active skill + card row + own ultimate special) is copied into the
+   **form's** IDs. Differences from New mod's copy: `leader_skill_set_id` = the **base** mod ID and the
+   source's leader skill is **not** copied (forms share the base's); the form's passive set name /
+   description come from the source (editable).
+3. **From scratch** – TUR / LR, element, character, like New mod; default 12-Ki SA started.
+- One save, backup first; the source is never changed. Opens the form on its Card tab with a summary,
+  like New mod's copy.
+- If the copied source's active skill contains a **transformation (efficacy 103)**, keep the current copy
+  behaviour for now and show a note ("This card transforms; copying its forms comes in V3.3"). Same for New
+  mod's copy. The *copy only this card / also its forms* question is V3.3.
 
-### 1. Forms in `mods.json` (`ModStore`)
-- A mod gets a list of **forms**: form mod ID (6 digits, starts with 4), display name, order, and which
-  form it transforms from (base or another form — stored now, used in V3.3).
-- Old `mods.json` files (no forms) load unchanged; saving keeps the existing fields and format.
-- Backups keep copying `mods.json` with the DB as now.
+### 2. Own card identity for every new mod and form (`Identities`)
+- Every **new mod** (all New mod starting points except *Passive only*, which has no cards) and every
+  **new form** (all Add form starting points) gets its own `card_unique_infos` row: `id` = mod / form ID,
+  `name`, `kana`, `created_at`, `updated_at`. Both of its cards use `card_unique_info_id` = that ID.
+  - **Copying a card** (official or mine): duplicate the source card's identity name + kana (from whichever
+    DB has it). If the source's identity exists in neither DB, use the card name and kana NULL, and say so.
+  - **From the transforming form**: copy that form's identity name + kana.
+  - **From scratch**: the name is asked with the other identity fields (default: the card name), kana NULL.
+- Copy the source identity's `card_unique_info_set_relations` too: same `card_unique_info_set_id`s, `id`s in
+  the prefix scheme of the new mod / form ID (`ID`, `1ID`, `2ID` …), `card_unique_info_id` = new ID.
+- **Card tab**: the identity becomes a **name field** (+ kana) for the mod's own identity row, saved with
+  *Save card changes*, with a note of where it was copied from. Replace the V2 identity picker for mods
+  that have their own row.
+- **Mods made by the app before V3.2** (e.g. 126782) still point to an official / other identity: the
+  Card tab shows it as now, plus **Give this mod its own identity…** which duplicates the current identity
+  into a new row with the mod's ID (and its set relations), re-points both cards, one save with a backup.
+  Same for forms made in V3.1.
+- **Delete mod** (and V3.4's delete form later) also deletes the mod's own identity row and its relations;
+  never an official identity or anyone else's. Update the delete question's list.
+- The ID check already covers both tables (V3.1); make sure a mod's own identity row and relations are
+  counted as *its* rows (not clashes) when it's re-checked.
 
-### 2. Form IDs (`IdAllocator` / `ModIdCheck`)
-- **Suggest**: form 1 = the mod ID with its first digit changed to **4** (149966 → 449966, 126782 → 426782);
-  each later form = the previous form's ID +10,000 (449966 → 459966). If the base mod already starts with 4,
-  form 1 = mod ID +10,000. Skip suggestions that aren't free; stay 6 digits starting with 4.
-- **Check** a form ID exactly like a new mod ID (every V1/V2 table, both DBs) **plus** `battle_params`
-  (`param_no` and the prefix-scheme `id`s), `card_unique_infos` and `card_unique_info_set_relations`; also
-  refuse an ID that's already a mod or form in `mods.json`. Must be 6 digits and start with 4.
-  (Add the three new tables to the normal mod-ID check too.)
-
-### 3. Form switcher in the editor
-- Above the tabs: a switcher **Base · Form 1 · Form 2 …** (form display name + ID), and **+ Add form…**.
-- **+ Add form…** (V3.1 version): asks for the form ID (suggested, editable, checked as above), a display
-  name, and which form it transforms from (default: the form currently shown). It then creates the form
-  **from the transforming form**: copies its two cards with the new IDs (`modID×10` / `+1`),
-  `passive_skill_set_id` = form ID, `leader_skill_set_id` = **base** mod ID; creates the form's own empty
-  passive set (name / description from the transforming form, editable) and the default 12-Ki SA, like From
-  scratch. One save, backup first. (The other starting points and the identity row come in V3.2 — for now
-  keep the copied cards' `card_unique_info_id`.)
-- When a form is selected, **Card, Categories, Passive, Super Attacks, Active Skill** show and edit only
-  that form's rows (all IDs from the form ID); the mod header (name, passive name, description) shows the
-  form's passive set. **Leader Skill** stays the base mod's and says it's shared by all forms.
-- Unsaved-changes prompts work when switching forms like when switching tabs / leaving the mod.
-- The mods list shows how many forms a mod has; searching a form ID finds its mod.
-
-### 4. Safety
-- Never touch the base's rows from a form tab (and the reverse). Delete mod / deleting a form are V3.4 —
-  until then, **Delete mod… is disabled** for a mod with forms, with a note saying it comes next.
+### 3. Super Attack and active skill effect defaults
+- New / cleared **SA effect** row (`specials`) and **active skill effect** row (`active_skills`), like the
+  Passive tab: `target_type` **1**, `calc_option` **2**, sub-target 0, eff values 0, `efficacy_values` `{}`
+  (keep each table's other current defaults). *Clear* and adding a row reset to these; changing the
+  efficacy by hand resets the values (not when a row is loaded).
+- The transformation's own 103 row (V3.3) will be separate (target 1, calc 0) — don't apply these to it.
 
 ### Then
-- Tests: form ID suggestions (incl. base starting with 4, taken IDs skipped) and checks (both DBs, new
-  tables, IDs already in mods.json); old mods.json loads; Add form writes exactly the expected cards /
-  passive set / SA rows and nothing for the base; every tab reads and writes only the selected form's IDs;
-  Leader shared.
-- Update `HowToUse.md` (new *Forms* section).
-- Commit on `main` as `V3.1: Forms inside the mod`. **Don't** change the version, tag or republish
-  `release\DokkanPulse.exe` (that happens when V3 is finished); tell me how to try it in the sandbox.
+- Tests: each Add form start writes exactly the expected rows into the form's IDs and nothing for the base
+  (leader = base, no leader copied); identity rows + set relations for every New mod / Add form start (incl.
+  source identity missing in both DBs); *Give this mod its own identity*; delete mod removes the identity
+  and relations only; SA / active effect defaults, Clear, add and efficacy change.
+- Update `HowToUse.md` (Forms: starting points; Card tab: identity; SA / active effect defaults).
+- Include `BuildPlan.md` and `ClaudeCode-Prompt.md` in the commit as they are (I moved *copy with forms* to V3.3).
+- Commit on `main` as `V3.2: Add form starting points, own card identities, effect defaults`. **Don't**
+  change the version, tag or republish `release\DokkanPulse.exe`; tell me how to try it in the sandbox.
   Then stop.

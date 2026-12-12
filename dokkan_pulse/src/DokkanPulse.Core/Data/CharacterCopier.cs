@@ -29,6 +29,15 @@ public sealed record CopySummary
     public int ConditionsRecreated { get; init; }
     public int BuiltInKept { get; init; }
 
+    /// <summary>A form's copy (V3.2): no leader skill copied, the cards use the base mod's.</summary>
+    public bool SharedLeader { get; init; }
+
+    /// <summary>Where the own card identity came from (V3.2), for the Card tab.</summary>
+    public string IdentityNote { get; init; } = "";
+
+    /// <summary>The copied active skill transforms (an efficacy 103 effect).</summary>
+    public bool Transforms { get; init; }
+
     /// <summary>Things worth knowing (cards with different passives, a missing source row …).</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 
@@ -42,11 +51,12 @@ public sealed record CopySummary
                 Count(Cards, "card"),
                 Count(Categories, "category", "categories"),
                 $"{Count(SuperAttacks, "SA")} / {Count(SaEffects, "effect")}",
-                HasLeader ? $"leader {Count(LeaderRows, "row")}" : "no leader skill",
+                HasLeader ? $"leader {Count(LeaderRows, "row")}" : SharedLeader ? "leader skill: the base mod's" : "no leader skill",
                 $"passive {Count(PassiveRows, "row")}",
                 HasActive ? $"active {Count(ActiveEffects, "effect")}" : "no active skill",
                 $"{Count(ConditionsRecreated, "condition")} re-created",
                 $"{BuiltInKept} built-in kept",
+                "own card identity",
             };
             var text = string.Join(", ", parts);
             return Notes.Count == 0 ? text : text + ". " + string.Join(" ", Notes);
@@ -174,7 +184,8 @@ public sealed partial class PatchDb
             foreach (var (table, row) in plan.Rows) InsertRow(conn, table, row);
         });
 
-        var mod = new ModInfo(modId, string.IsNullOrWhiteSpace(displayName) ? $"{passiveName} – {modId}" : displayName.Trim(), now);
+        var mod = new ModInfo(modId, string.IsNullOrWhiteSpace(displayName) ? $"{passiveName} – {modId}" : displayName.Trim(), now,
+            IdentityFrom: plan.Summary.IdentityNote);
         try
         {
             _mods.Add(mod);
@@ -201,8 +212,12 @@ public sealed partial class PatchDb
         return plan.Summary with { ModId = modId };
     }
 
-    /// <summary>The rows a copy would write, in insert order, and its summary. Reads only.</summary>
-    private CopyPlan PlanCopy(long modId, string passiveName, string description, CopySource source, long cardId, string now)
+    /// <summary>
+    /// The rows a copy would write, in insert order, and its summary. Reads only. With <paramref name="sharedLeaderSetId"/>
+    /// (a form, V3.2) the source's leader skill isn't copied and the cards use that leader skill (the base mod's).
+    /// </summary>
+    private CopyPlan PlanCopy(long modId, string passiveName, string description, CopySource source, long cardId, string now,
+        long? sharedLeaderSetId = null)
     {
         using var reader = new SourceReader(this, source);
         var (src0, src1) = reader.Pair(cardId);
@@ -282,8 +297,9 @@ public sealed partial class PatchDb
         }
 
         // ---------------------------------------------------------------- leader skill
-        var leaderSet = leaderSetId is { } ls ? reader.Find("leader_skill_sets", ls) : null;
-        if (leaderSetId != null && leaderSet == null) notes.Add($"Leader skill {leaderSetId} wasn't found in either DB; the cards get no leader skill.");
+        var leaderSet = sharedLeaderSetId == null && leaderSetId is { } ls ? reader.Find("leader_skill_sets", ls) : null;
+        if (sharedLeaderSetId == null && leaderSetId != null && leaderSet == null)
+            notes.Add($"Leader skill {leaderSetId} wasn't found in either DB; the cards get no leader skill.");
         var leaderRows = 0;
         if (leaderSet != null)
         {
@@ -302,15 +318,25 @@ public sealed partial class PatchDb
         if (src1 == null) ApplyPerCardDefaults(card1, awakened: true);
         if (src0 == null || src1 == null)
             notes.Add($"The source had only card {Id(src0 ?? src1!, "id")}; the {(src0 == null ? "base" : "awakened")} card was made from it.");
+        // ---------------------------------------------------------------- own card identity (V3.2)
+        var sourceUid = Id(main, "card_unique_info_id");
+        var identity = sourceUid is { } uid ? FindIdentity(uid, gameFirst: source == CopySource.Game) : null;
+        var identityRows = PlanIdentity(modId, identity?.Name ?? Str(main, "name") ?? $"Card {modId}", identity?.Kana, identity, now);
+        var identityNote = identity != null
+            ? IdentityNote(identity, identityRows.Count(r => r.Table == IdentitySetTable))
+            : $"The source's identity {sourceUid} exists in neither DB, so the card name was used (no kana).";
+        if (identity == null) notes.Add(identityNote);
+
         foreach (var (card, id) in new[] { (card0, newBase), (card1, newAwakened) })
         {
             card["id"] = id;
             card["passive_skill_set_id"] = modId;
-            card["leader_skill_set_id"] = leaderSet != null ? modId : null;
+            card["leader_skill_set_id"] = sharedLeaderSetId ?? (leaderSet != null ? modId : null);
+            card["card_unique_info_id"] = modId;
             card["optimal_awakening_grow_type"] = null;
             card["open_at"] = now;
         }
-        var cardRows = new List<(string, Dictionary<string, object?>)> { ("cards", card0), ("cards", card1) };
+        var cardRows = new List<(string, Dictionary<string, object?>)>(identityRows) { ("cards", card0), ("cards", card1) };
 
         // ---------------------------------------------------------------- categories (0 card's, then 1 card's)
         var cats0 = src0 != null ? CardRows(reader, "card_card_categories", src0) : null;
@@ -398,6 +424,10 @@ public sealed partial class PatchDb
         }
         if (repointed > 0) notes.Add($"{repointed} \"cancel ability\" effect(s) now cancel the copy's own passive / active skill.");
 
+        // A transformation (efficacy 103) is copied as it is for now; copying the forms it points to is V3.3.
+        var transforms = activeRows.Any(r => r.Item1 == "active_skills" && Id(r.Item2, "efficacy_type") == Transformation);
+        if (transforms) notes.Add(TransformNote);
+
         rows.AddRange(cardRows);
         rows.AddRange(categoryRows);
         rows.AddRange(specialRows);
@@ -421,6 +451,9 @@ public sealed partial class PatchDb
             ActiveEffects = activeEffects,
             ConditionsRecreated = recreated,
             BuiltInKept = builtIn,
+            SharedLeader = sharedLeaderSetId != null,
+            IdentityNote = identityNote,
+            Transforms = transforms,
             Notes = notes,
         };
         return new CopyPlan(rows, summary);
@@ -516,6 +549,11 @@ public sealed partial class PatchDb
 
     /// <summary>efficacy_type "Cancel Ability": eff value 1 = what it cancels (1 active skill, 2 passive), eff value 2 = its ID.</summary>
     private const long CancelAbility = 110;
+
+    /// <summary>efficacy_type of an active skill transformation (V3).</summary>
+    public const long Transformation = 103;
+
+    public const string TransformNote = "This card transforms; copying its forms comes in V3.3.";
 
     private sealed record CopyPlan(List<(string Table, Dictionary<string, object?> Row)> Rows, CopySummary Summary);
 
@@ -643,6 +681,7 @@ public sealed partial class PatchDb
         [
             "skill_causalities", "passive_skill_sets", "passive_skills", "passive_skill_set_relations", "leader_skill_sets", "leader_skills",
             "cards", "card_card_categories", "special_sets", "specials", "card_specials", "active_skill_sets", "active_skills", "card_active_skills",
+            IdentityTable, IdentitySetTable,
         ];
         var map = new ColumnMap();
         using var conn = Sql.Open(Path, readOnly: true);

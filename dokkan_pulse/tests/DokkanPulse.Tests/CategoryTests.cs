@@ -22,7 +22,7 @@ public sealed class CategoryDbTests(GameDbFixture game) : IDisposable
     {
         var id = Db.SuggestFreeModId(123456);
         Db.CreateMod(id, $"Category test {id}", $"Category test {id}", "");
-        Db.CreateCards(id, CardRarity.Tur, 13, 823, 594, "Goku");
+        Db.CreateCards(id, CardRarity.Tur, 13, 823, "Goku", "Goku");
         return id;
     }
 
@@ -189,7 +189,7 @@ public sealed class CategoriesTabTests : IDisposable
         var card = editor.Card;
         card.NewElementId = 13;
         card.NewCharacterId = 823;
-        card.NewUniqueInfoId = 594;
+        card.NewName = "Goku (Ultra Instinct)";
         card.CreateCardsCommand.Execute(null);
         Assert.True(card.HasCards, card.Message);
     }

@@ -32,7 +32,7 @@ public sealed class ModDeletionTests(GameDbFixture game) : IDisposable
         Assert.Equal(5, owned.Count("skill_causalities"));
         Assert.Equal(0, owned.Count("ultimate_specials"));          // 449966 isn't the copy's
         Assert.StartsWith("2 cards, 36 category rows, 2 SAs (9 effects, 4 card rows), the leader skill (2 rows), " +
-                          "the active skill (1 effect, 1 card row), the passive set (51 passive rows, 51 relations), 5 own conditions", owned.Text);
+                          "the active skill (1 effect, 1 card row), its own card identity (3 set relations), the passive set (51 passive rows, 51 relations), 5 own conditions", owned.Text);
 
         Db.DeleteMod(mod);
         Assert.Equal(before, Counts());
@@ -47,7 +47,7 @@ public sealed class ModDeletionTests(GameDbFixture game) : IDisposable
     {
         var mod = Db.SuggestFreeModId(123456);
         Db.CreateMod(mod, "", "Doomed", "");
-        Db.CreateCards(mod, CardRarity.Tur, 13, 823, 594, "Goku");
+        Db.CreateCards(mod, CardRarity.Tur, 13, 823, "Goku", "Goku");
         Db.AddPassive(mod, new PassiveInput { EfficacyType = 1, Conditions = Core.Conditions.ConditionExpression.ParseEditable("new1") },
             [new CausalityInput(5, 9)]);
         Db.CreateUltimateSpecial(mod, "Own attack", "", 500);

@@ -130,7 +130,7 @@ public sealed class WalkthroughTests : IDisposable
             f.NewIsTur = true;
             f.NewElementId = 21;
             f.NewCharacterId = 823;
-            f.NewUniqueInfoId = 594;
+            f.NewName = "Goku (Ultra Instinct)";
         });
         var mod = editor.ModId;
 
@@ -293,11 +293,12 @@ public sealed class WalkthroughTests : IDisposable
         card.RemoveCommand.Execute(null);
         Assert.Equal((null, null), Db.GetCards(mod));
 
-        // Only the passive set, its 2 rows and their relations are left; every own condition went with its row.
+        // Only the passive set, its 2 rows and their relations, and the mod's own card identity (V3.2; it stays when
+        // the cards are removed, so making them again reuses it) are left; every own condition went with its row.
         var left = RowsOf(mod);
         Assert.Equal(new Dictionary<string, int>
         {
-            ["passive_skills"] = 2, ["passive_skill_set_relations"] = 2, ["passive_skill_sets"] = 1,
+            ["passive_skills"] = 2, ["passive_skill_set_relations"] = 2, ["passive_skill_sets"] = 1, [PatchDb.IdentityTable] = 1,
         }, left);
         Assert.Empty(_dialogs.Errors);
 
@@ -328,7 +329,11 @@ public sealed class WalkthroughTests : IDisposable
         Assert.Equal(51, editor.Rows.Count);
 
         var copy = RowsOf(editor.ModId);
-        Assert.Equal(source.Where(kv => kv.Key != "ultimate_specials").ToDictionary(), copy);   // same rows per table as 154976
+        // Same rows per table as 154976, plus its own card identity (V3.2) with identity 594's 3 set relations.
+        var expected = source.Where(kv => kv.Key != "ultimate_specials").ToDictionary();
+        expected[PatchDb.IdentityTable] = 1;
+        expected[PatchDb.IdentitySetTable] = 3;
+        Assert.Equal(expected, copy);
 
         DeleteMod(editor);
         Assert.Equal(before, TotalRows());

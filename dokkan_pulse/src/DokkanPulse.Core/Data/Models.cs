@@ -6,9 +6,11 @@ namespace DokkanPulse.Core.Data;
 /// <summary>
 /// A mod in the app's own list (app_data\mods.json). <paramref name="Forms"/> (V3): the forms it transforms
 /// into; left out of the file when there are none, so mods.json files from before V3 load and save unchanged.
+/// <paramref name="IdentityFrom"/> (V3.2): where the mod's own card identity was copied from, shown on the Card tab.
 /// </summary>
 public sealed record ModInfo(long ModId, string DisplayName, string CreatedAt,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<FormInfo>? Forms = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<FormInfo>? Forms = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdentityFrom = null)
 {
     /// <summary>The forms in their order (empty when there are none).</summary>
     [JsonIgnore]
@@ -23,8 +25,10 @@ public sealed record ModInfo(long ModId, string DisplayName, string CreatedAt,
 /// <summary>
 /// A form of a mod (V3): its own 6-digit form mod ID (starts with 4), the name shown in the app, its order
 /// (1 = Form 1 …), and the form it transforms from (the base mod ID or another form's ID; used from V3.3).
+/// <paramref name="IdentityFrom"/> (V3.2): where its own card identity was copied from.
 /// </summary>
-public sealed record FormInfo(long FormId, string DisplayName, int Order, long TransformsFrom, string CreatedAt);
+public sealed record FormInfo(long FormId, string DisplayName, int Order, long TransformsFrom, string CreatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdentityFrom = null);
 
 /// <summary>Whose an ID is: a mod in mods.json (Form = null) or one of its forms.</summary>
 public sealed record ModOwner(ModInfo Mod, FormInfo? Form)

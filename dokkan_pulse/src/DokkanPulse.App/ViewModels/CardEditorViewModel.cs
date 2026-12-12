@@ -77,6 +77,8 @@ public sealed partial class CardEditorViewModel : ObservableObject
     public const string FieldCharacter = "character_id";
     public const string FieldUniqueInfo = "card_unique_info_id";
     public const string FieldElement = "element";
+    public const string FieldIdentityName = "identity_name";
+    public const string FieldIdentityKana = "identity_kana";
 
     private readonly AppServices _services;
     private readonly IDialogService _dialogs;
@@ -139,10 +141,62 @@ public sealed partial class CardEditorViewModel : ObservableObject
         PartialCardsText = (c0 == null) == (c1 == null) ? ""
             : $"Only card {(c0 != null ? BaseCardId : AwakenedCardId)} exists; the other is missing. Remove it, then create both cards.";
         RefreshLeaderSkillNote();
+        LoadIdentity();
         if (HasCards) FillForm(c0!, c1!);
         else UpdateDetails();
         RemoveCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
+        GiveOwnIdentityCommand.NotifyCanExecuteChanged();
+    }
+
+    // ------------------------------------------------------------------ own card identity (V3.2)
+
+    private CardIdentity? _ownIdentity;
+
+    /// <summary>Both cards use the mod's own identity row: its name / kana are edited here, saved with the cards.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GiveOwnIdentityCommand))]
+    public partial bool HasOwnIdentity { get; private set; }
+
+    [ObservableProperty] public partial string IdentityName { get; set; } = "";
+    [ObservableProperty] public partial string IdentityKana { get; set; } = "";
+
+    /// <summary>Where the own identity was copied from (mods.json), e.g. "Copied from official identity 594 …".</summary>
+    [ObservableProperty] public partial string IdentityNote { get; private set; } = "";
+
+    partial void OnIdentityNameChanged(string value) { if (_focused == FieldIdentityName) UpdateDetails(); }
+    partial void OnIdentityKanaChanged(string value) { if (_focused == FieldIdentityKana) UpdateDetails(); }
+
+    private void LoadIdentity()
+    {
+        HasOwnIdentity = Db.UsesOwnIdentity(ModId);
+        _ownIdentity = HasOwnIdentity ? Db.GetOwnIdentity(ModId) : null;
+        IdentityName = _ownIdentity?.Name ?? "";
+        IdentityKana = _ownIdentity?.Kana ?? "";
+        var owner = Db.FindOwner(ModId);
+        IdentityNote = HasOwnIdentity ? $"Its own identity {ModId}. {owner?.Form?.IdentityFrom ?? owner?.Mod.IdentityFrom ?? ""}".Trim() : "";
+    }
+
+    private bool IdentityChanged => _ownIdentity != null &&
+        (IdentityName.Trim() != _ownIdentity.Name || (IdentityKana.Trim().Length == 0 ? null : IdentityKana.Trim()) != _ownIdentity.Kana);
+
+    private bool CanGiveOwnIdentity() => HasCards && !HasOwnIdentity;
+
+    /// <summary>Duplicates the identity the cards use into the mod's own row (+ its set relations) and re-points both cards.</summary>
+    [RelayCommand(CanExecute = nameof(CanGiveOwnIdentity))]
+    private void GiveOwnIdentity()
+    {
+        if (HasUnsavedChanges && !_dialogs.Confirm("The cards have unsaved changes; they'll be put back to the saved cards. Go on?", "Unsaved changes"))
+            return;
+        if (!_dialogs.Confirm(
+                $"Give {(Db.FindOwner(ModId)?.IsForm == true ? "this form" : "this mod")} its own card identity?\n" +
+                $"Identity {CardUniqueInfoId} (name, kana and set relations) is copied into card_unique_infos {ModId}, and both cards are pointed at it. " +
+                "The original identity isn't changed.\n(A backup is made first.)", "Own identity"))
+            return;
+        string note = "";
+        if (!Run(() => note = Db.GiveOwnIdentity(ModId))) return;
+        Load();
+        Show($"Cards {BaseCardId} and {AwakenedCardId} now use their own identity {ModId}. {note}", isError: false);
     }
 
     // ------------------------------------------------------------------ create from scratch
@@ -159,11 +213,15 @@ public sealed partial class CardEditorViewModel : ObservableObject
 
     [ObservableProperty] public partial long? NewElementId { get; set; }
     [ObservableProperty] public partial long? NewCharacterId { get; set; }
-    [ObservableProperty] public partial long? NewUniqueInfoId { get; set; }
     [ObservableProperty] public partial string NewName { get; set; } = "";
 
-    partial void OnNewUniqueInfoIdChanged(long? oldValue, long? newValue) =>
-        NewName = FollowName(NewName, oldValue, newValue);
+    /// <summary>The own card identity's name (V3.2); follows the card name unless typed by hand.</summary>
+    [ObservableProperty] public partial string NewIdentityName { get; set; } = "";
+
+    partial void OnNewNameChanged(string? oldValue, string newValue)
+    {
+        if (NewIdentityName.Trim().Length == 0 || NewIdentityName.Trim() == (oldValue ?? "").Trim()) NewIdentityName = newValue;
+    }
 
     /// <summary>Creates both cards from scratch in one save (backup first). Refuses if a card ID exists.</summary>
     [RelayCommand]
@@ -175,10 +233,10 @@ public sealed partial class CardEditorViewModel : ObservableObject
             return;
         }
         if (NewCharacterId is not { } character) { Show("Choose a character.", isError: true); return; }
-        if (NewUniqueInfoId is not { } unique) { Show("Choose the card identity (card_unique_info).", isError: true); return; }
         if (NewName.Trim().Length == 0) { Show("Type the card name.", isError: true); return; }
+        if (NewIdentityName.Trim().Length == 0) { Show("Type the card identity name.", isError: true); return; }
 
-        if (!Run(() => Db.CreateCards(ModId, NewIsLr ? CardRarity.Lr : CardRarity.Tur, element, character, unique, NewName)))
+        if (!Run(() => Db.CreateCards(ModId, NewIsLr ? CardRarity.Lr : CardRarity.Tur, element, character, NewIdentityName, NewName)))
             return;
         Load();
         Show($"Created {(NewIsLr ? "LR" : "TUR")} cards {BaseCardId} and {AwakenedCardId}.", isError: false);
@@ -261,6 +319,7 @@ public sealed partial class CardEditorViewModel : ObservableObject
         error = null;
         if (_loaded0 == null || _loaded1 == null) { error = "The mod has no cards."; return null; }
         if (Name.Trim().Length == 0) { error = "The card name can't be empty."; return null; }
+        if (HasOwnIdentity && IdentityName.Trim().Length == 0) { error = "The card identity name can't be empty."; return null; }
         if (CharacterId is not { } character) { error = "Choose a character."; return null; }
         if (CardUniqueInfoId is not { } unique) { error = "Choose the card identity (card_unique_info)."; return null; }
         if (ElementId is not { } element || !CardDefaults.IsValidElement(element)) { error = "Choose an element (10–14 Super, 20–24 Extreme)."; return null; }
@@ -298,7 +357,7 @@ public sealed partial class CardEditorViewModel : ObservableObject
         {
             if (!HasCards || _loaded0 == null || _loaded1 == null) return false;
             var rows = BuildRows(out _);
-            return rows is not { } r || !r.Base.SameAs(_loaded0) || !r.Awakened.SameAs(_loaded1);
+            return rows is not { } r || !r.Base.SameAs(_loaded0) || !r.Awakened.SameAs(_loaded1) || IdentityChanged;
         }
     }
 
@@ -314,7 +373,8 @@ public sealed partial class CardEditorViewModel : ObservableObject
             return;
         }
         var changed = false;
-        if (!Run(() => changed = Db.UpdateCards(ModId, rows.Base, rows.Awakened))) return;
+        if (!Run(() => changed = Db.UpdateCards(ModId, rows.Base, rows.Awakened,
+                HasOwnIdentity ? IdentityName : null, HasOwnIdentity ? IdentityKana : null))) return;
         Load();
         Show(changed ? $"Saved cards {BaseCardId} and {AwakenedCardId}." : "No changes to save.", isError: false);
     }
@@ -374,6 +434,15 @@ public sealed partial class CardEditorViewModel : ObservableObject
                 Set("Card identity (card_unique_info_id)",
                     "The card's name/identity (card_unique_infos in the game DB). Choosing one fills in the name unless you typed your own.",
                     Named(game?.CardUniqueInfos, CardUniqueInfoId));
+                break;
+            case FieldIdentityName:
+                Set("Identity name (card_unique_infos.name)",
+                    $"The name of this mod's own card identity (card_unique_infos {ModId}), which both cards use. Saved with Save card changes.",
+                    HasCards ? IdentityName : NewIdentityName);
+                break;
+            case FieldIdentityKana:
+                Set("Identity kana (card_unique_infos.kana)", "The identity's kana (reading). Empty = NULL. Saved with Save card changes.",
+                    IdentityKana.Trim().Length == 0 ? "NULL" : IdentityKana);
                 break;
             case FieldElement:
                 Set("Element (element)",

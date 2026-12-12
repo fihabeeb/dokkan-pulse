@@ -88,7 +88,7 @@
                 <StackPanel>
                     <TextBlock Text="Add form" Style="{StaticResource SectionTitle}" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Below8}"
-                               Text="The form starts from the form it transforms from: its two cards are copied with the form's IDs (form ID × 10 and +1), using the form's own passive set and the base mod's leader skill. The form gets its own empty passive set, and the default 12-Ki SA is started on its Super Attacks tab." />
+                               Text="The form's cards get the form's IDs (form ID × 10 and +1), its own passive set, its own card identity and the base mod's leader skill. One save, a backup first; nothing of the base or the copied card is changed." />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="260" />
@@ -135,6 +135,50 @@
                                      AutomationProperties.Name="Form passive description" />
                         </StackPanel>
                     </Grid>
+
+                    <!-- How the form starts (V3.2): the same choices as New mod -->
+                    <TextBlock Text="Start from" Style="{StaticResource FieldHeading}" Margin="{StaticResource Above12}" />
+                    <WrapPanel Margin="{StaticResource Below8}">
+                        <RadioButton Content="The transforming form" GroupName="FormStart" IsChecked="{Binding IsFromTransforming}" MinWidth="0"
+                                     Margin="{StaticResource Right16}" AutomationProperties.Name="Start from the transforming form" />
+                        <RadioButton Content="Copy an official card" GroupName="FormStart" IsChecked="{Binding IsCopyOfficial}" MinWidth="0"
+                                     Margin="{StaticResource Right16}" AutomationProperties.Name="Copy an official card" />
+                        <RadioButton Content="Copy one of my mods / cards" GroupName="FormStart" IsChecked="{Binding IsCopyMine}" MinWidth="0"
+                                     Margin="{StaticResource Right16}" AutomationProperties.Name="Copy one of my cards" />
+                        <RadioButton Content="From scratch" GroupName="FormStart" IsChecked="{Binding IsFromScratch}" MinWidth="0"
+                                     AutomationProperties.Name="Form from scratch" />
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding IsFromTransforming, Converter={StaticResource BoolToVisibility}}"
+                               Text="Copies the transforming form's two cards and its card identity. The form gets its own empty passive set, and the default 12-Ki SA is started on its Super Attacks tab." />
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left" Visibility="{Binding IsCopy, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Card to copy (name, ID; either card of a pair copies both)" Style="{StaticResource FieldHeading}" />
+                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CopyList}" SelectedId="{Binding SourceCardId}"
+                                      AutomationProperties.Name="Card to copy into the form" />
+                        <TextBlock Text="{Binding SourceDetail}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}"
+                                   Visibility="{Binding SourceDetail, Converter={StaticResource EmptyToCollapsed}}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Above4}"
+                                   Text="Cards, categories, passive, Super Attacks, active skill and card identity are copied into the form's own IDs. The leader skill isn't copied: the form uses the base mod's." />
+                    </StackPanel>
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left" Visibility="{Binding IsFromScratch, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal" Margin="{StaticResource Below8}">
+                            <RadioButton Content="TUR" GroupName="FormRarity" IsChecked="{Binding NewIsTur}" MinWidth="0" Margin="{StaticResource Right16}"
+                                         AutomationProperties.Name="Form TUR" />
+                            <RadioButton Content="LR" GroupName="FormRarity" IsChecked="{Binding NewIsLr}" MinWidth="0" AutomationProperties.Name="Form LR" />
+                        </StackPanel>
+                        <TextBlock Text="Element" Style="{StaticResource FieldHeading}" />
+                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Elements}" SelectedId="{Binding NewElementId}"
+                                      AutomationProperties.Name="Form element" Margin="{StaticResource Below8}" />
+                        <TextBlock Text="Character" Style="{StaticResource FieldHeading}" />
+                        <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Characters}" SelectedId="{Binding NewCharacterId}"
+                                      AutomationProperties.Name="Form character" Margin="{StaticResource Below8}" />
+                        <TextBlock Text="Card name" Style="{StaticResource FieldHeading}" />
+                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Form card name" Margin="{StaticResource Below8}" />
+                        <TextBlock Text="Card identity name" Style="{StaticResource FieldHeading}" />
+                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewIdentityName, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Form card identity name" />
+                    </StackPanel>
+
                     <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" TextWrapping="Wrap" Margin="{StaticResource Above8}"
                                Visibility="{Binding Error, Converter={StaticResource EmptyToCollapsed}}" />
                     <StackPanel Orientation="Horizontal" Margin="{StaticResource Above8}">

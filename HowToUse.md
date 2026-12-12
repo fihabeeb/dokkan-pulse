@@ -46,15 +46,17 @@ its mod. A mod with forms shows how many it has (hover for their IDs).
   - **Copy an official card** / **Copy one of my mods / cards** – search for the card (either card of a
     pair copies both). Its passive name and description are filled in. Everything the character uses is
     copied into the new mod's own IDs in one save, and the mod opens on the Card tab with a summary.
-    The source is never changed.
-  - **From scratch** – TUR or LR, element, character, card identity; makes both cards and starts the
-    default 12-Ki SA on the Super Attacks tab.
+    The source is never changed. If the copied card transforms (its active skill has a transformation,
+    efficacy 103), it's copied as it is and the summary says "This card transforms; copying its forms
+    comes in V3.3."
+  - **From scratch** – TUR or LR, element, character, card name and **card identity name** (starts as the
+    card name); makes both cards and starts the default 12-Ki SA on the Super Attacks tab.
   - **Passive only** – just the mod and its passive set (as in V1).
 - **Open** a mod to edit it. **← Mods** goes back.
 - **Delete mod…** (under the mod ID in the editor) deletes the whole mod. It asks first, naming the mod
   and listing what goes: its cards, category rows, Super Attacks (effects and card rows), leader skill,
-  active skill (and card row), its own ultimate special, its passive set (rows and relations), its own
-  conditions, and its entry in the app's list. It's one save with a backup first. Rows that aren't the
+  active skill (and card row), its own ultimate special, its own card identity (and its set relations),
+  its passive set (rows and relations), its own conditions, and its entry in the app's list. It's one save with a backup first. Rows that aren't the
   mod's, and the game's built-in conditions, are never touched. An own condition or ultimate special that
   something outside the mod still uses is kept, and the question says so. For a mod with forms it's
   switched off for now (deleting forms comes next, in V3.4).
@@ -81,13 +83,22 @@ use that ID exactly like a mod's (cards `<form>0` / `<form>1`, passive set `<for
   - a **display name** for the app;
   - **Transforms from** – the base or another form (default: the one shown). Saved now, used by the
     transformation in a later version;
-  - the form's **passive name** and **description** (filled in from the transforming form; change them as
-    needed).
+  - the form's **passive name** and **description** (filled in from the transforming form, or from the
+    copied card; change them as needed);
+  - **Start from** – how the form starts, the same choices as New mod:
+    - **The transforming form** (default): its two cards are copied into the form's card IDs (same stats,
+      links …), with the form's passive set, the base's leader skill and the form's own card identity
+      copied from the transforming form's. The form gets its own empty passive set, and its Super Attacks
+      tab starts the default 12-Ki SA ready to fill in.
+    - **Copy an official card** / **Copy one of my mods / cards**: as New mod's copy – cards, categories,
+      passive set (rows and own conditions), Super Attacks, active skill (and its own ultimate special) and
+      the card identity all go into the form's own IDs. The **leader skill isn't copied**: the form's cards
+      use the base mod's. The passive name / description come from the copied card.
+    - **From scratch**: TUR or LR, element, character, card name and card identity name; the default
+      12-Ki SA is started.
 
-  **Create form** copies the transforming form's two cards into the form's card IDs (same stats, links,
-  identity …, with the form's passive set and the base's leader skill), makes the form's own empty passive
-  set, all in one save with a backup first, and opens the form on its Card tab. Its Super Attacks tab
-  starts the default 12-Ki SA ready to fill in, as for a mod made from scratch. The base is never changed.
+  **Create form** writes everything in one save with a backup first and opens the form on its Card tab
+  with a summary. The base and the copied card are never changed.
 - The transformation itself (the active skill that transforms) and deleting forms come in later versions.
 
 ## The editor's tabs
@@ -97,7 +108,7 @@ explains the field you're in. Every ID is picked by the app from the mod's ID.
 
 - **Card** – both cards (base `<mod>0` and awakened `<mod>1`): identity, element, links, stats and the
   rest of the card columns. **Save card changes**, **Revert**, **Remove cards**. With no cards yet, it
-  makes them (TUR or LR, element, character, card identity).
+  makes them (TUR or LR, element, character, card name, card identity name). See *Card identity*.
 - **Categories** – the categories on both cards: add, remove, reorder (↑ / ↓ or drag), then save.
   **Copy categories from…** (on the right) takes them from another character (see *Copying categories*).
 - **Leader Skill** – the leader skill set (name, description) and its rows (timing, target, sub-target,
@@ -144,6 +155,29 @@ the active skill's **Effect text** and **Condition text**.
 
 Only official categories are copied. Custom IDs from old mods (7777, 438520 …) are skipped and named in a
 note. Nothing is written until you click **Save categories**.
+
+### Card identity
+
+Every mod and form made from V3.2 on (all starts except **Passive only**) has its **own card identity**:
+a `card_unique_infos` row with the mod's / form's ID, which both of its cards use. A copy duplicates the
+source identity's name and kana (from whichever DB has it; if neither has it, the card name is used with no
+kana, and the summary says so) and its `card_unique_info_set_relations` (same sets, IDs in the mod's prefix
+scheme: `<mod>`, `1<mod>` …). A form from the transforming form copies that form's identity.
+
+- On the Card tab the identity is an **Identity name** and **Identity kana** field (empty kana = NULL),
+  saved with **Save card changes**. A note says where it was copied from.
+- Mods made before V3.2 (and forms from V3.1) still show the shared identity picker, plus **Give this mod
+  its own identity…**: it copies the identity (name, kana, set relations) into a row with the mod's ID and
+  points both cards at it, in one save with a backup first. The original identity is never changed.
+- **Remove cards** keeps the own identity; making the cards again reuses it.
+
+### Super Attack and active skill effects
+
+A new SA effect (`specials`) or active skill effect (`active_skills`) starts like a passive row: target
+**1**, calc **2**, values **0**; an active effect also sub-target **0** and `efficacy_values` `{}`. Other
+fields keep their usual defaults (SA effects: Normal, turn 1, prob 100). **Clear** and adding an effect put
+the form back to these. Changing the **effect** by hand resets the values (and `efficacy_values`); loading
+an effect keeps its own.
 
 ### Leader skill rows
 

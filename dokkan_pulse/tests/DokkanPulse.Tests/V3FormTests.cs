@@ -105,7 +105,7 @@ public sealed class FormTests : IDisposable
         form.NewIsTur = true;
         form.NewElementId = 21;
         form.NewCharacterId = 823;
-        form.NewUniqueInfoId = 594;
+        form.NewName = "Goku (Ultra Instinct)";
         form.CreateCommand.Execute(null);
         Assert.True(main.CurrentPage is ModEditorViewModel, form.Error);
         return (main, id);
@@ -363,7 +363,7 @@ public sealed class FormTests : IDisposable
         var after = Snapshot();
         Assert.Empty(before.Except(after));                                     // nothing changed or removed
         var added = after.Except(before).ToList();
-        Assert.Equal(3, added.Count);
+        Assert.Equal(4, added.Count);                                           // 2 cards, the passive set, the own identity (V3.2)
         Assert.All(added, r => Assert.True(BelongsTo(r, formId), r));
         Assert.Equal(backups + 1, Directory.GetFiles(_services.BackupsFolder, "*.sqlite").Length);   // one save
 
@@ -375,9 +375,11 @@ public sealed class FormTests : IDisposable
             Assert.Equal(IdAllocator.CardId(formId, awakened), card.Id);
             Assert.Equal(formId, card.Long("passive_skill_set_id"));
             Assert.Equal(mod, card.Long("leader_skill_set_id"));                // the base mod's leader skill
-            Assert.Equal(source.Long("card_unique_info_id"), card.Long("card_unique_info_id"));
-            Assert.True(card.SameAs(source, "id", "passive_skill_set_id", "created_at", "updated_at"));
+            Assert.Equal(formId, card.Long("card_unique_info_id"));             // V3.2: its own identity …
+            Assert.True(card.SameAs(source, "id", "passive_skill_set_id", "card_unique_info_id", "created_at", "updated_at"));
         }
+        // … copied from the transforming form's (the base's own identity).
+        Assert.Equal(Db.GetOwnIdentity(mod)!.Name, Db.GetOwnIdentity(formId)!.Name);
 
         var entry = Db.Mods.Single(m => m.ModId == mod);
         var form = Assert.Single(entry.FormList);

@@ -212,7 +212,7 @@ public sealed class CategoryCopyTests : IDisposable
         var editor = new ModEditorViewModel(_services, _dialogs, opened!.Value, () => { });
         editor.Card.NewElementId = 13;
         editor.Card.NewCharacterId = 823;
-        editor.Card.NewUniqueInfoId = 594;
+        editor.Card.NewName = "Goku (Ultra Instinct)";
         editor.Card.CreateCardsCommand.Execute(null);
         Assert.True(editor.Card.HasCards, editor.Card.Message);
         editor.Categories.Load();

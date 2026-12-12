@@ -20,7 +20,7 @@ public sealed class ActiveSkillDbTests(GameDbFixture game) : IDisposable
     {
         var id = Db.SuggestFreeModId(123456);
         Db.CreateMod(id, $"Active test {id}", $"Active test {id}", "");
-        Db.CreateCards(id, CardRarity.Lr, 13, 823, 594, "Goku");
+        Db.CreateCards(id, CardRarity.Lr, 13, 823, "Goku", "Goku");
         return id;
     }
 
@@ -126,7 +126,7 @@ public sealed class ActiveSkillDbTests(GameDbFixture game) : IDisposable
         var mod = Db.SuggestFreeModId(123456);
         Db.CreateMod(mod, "No cards", "No cards", "");
         Assert.Contains("Create the cards first", Assert.Throws<PatchDbException>(() => Db.CreateActiveSkill(mod, new ActiveSkillSetInput { Name = "A" })).Message);
-        Db.CreateCards(mod, CardRarity.Tur, 10, 1, 1, "x");
+        Db.CreateCards(mod, CardRarity.Tur, 10, 1, "x", "x");
         Assert.Throws<PatchDbException>(() => Db.CreateActiveSkill(mod, new ActiveSkillSetInput { Name = " " }));
         Assert.Throws<PatchDbException>(() => Db.AddActiveEffect(mod, new ActiveSkillInput()));
         Assert.Null(Db.GetActiveSkill(mod));
@@ -277,7 +277,7 @@ public sealed class ActiveSkillClashTests : IDisposable
         foreach (var m in new[] { SetClash, CardRowClash, EffectClash })
         {
             _env.Mods.Add(new ModInfo(m, $"Older mod {m}", "2026-11-30 17:09:00"));
-            _env.Db.CreateCards(m, CardRarity.Tur, 13, 1, 1, "x");
+            _env.Db.CreateCards(m, CardRarity.Tur, 13, 1, "x", "x");
         }
     }
 
@@ -340,7 +340,7 @@ public sealed class ActiveSkillTabTests : IDisposable
     {
         editor.Card.NewElementId = 13;
         editor.Card.NewCharacterId = 823;
-        editor.Card.NewUniqueInfoId = 594;
+        editor.Card.NewName = "Goku (Ultra Instinct)";
         editor.Card.CreateCardsCommand.Execute(null);
         Assert.True(editor.Card.HasCards);
     }

@@ -354,14 +354,18 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
 
     [ObservableProperty] public partial ActiveRowItem? SelectedEffect { get; set; }
 
+    /// <summary>A new / cleared effect's defaults (V3.2, as on the Passive tab): target 1, calc 2, sub-target 0, values 0, {}.</summary>
+    public const long DefaultEffectTarget = 1, DefaultEffectCalc = 2, DefaultEffectSubTarget = 0;
+    public const string DefaultEfficacyValues = "{}";
+
     [ObservableProperty] public partial long? EfficacyId { get; set; }
-    [ObservableProperty] public partial long? TargetId { get; set; }
-    [ObservableProperty] public partial long? SubTargetId { get; set; } = 0;
-    [ObservableProperty] public partial long? CalcOptionId { get; set; } = 2;
+    [ObservableProperty] public partial long? TargetId { get; set; } = DefaultEffectTarget;
+    [ObservableProperty] public partial long? SubTargetId { get; set; } = DefaultEffectSubTarget;
+    [ObservableProperty] public partial long? CalcOptionId { get; set; } = DefaultEffectCalc;
     [ObservableProperty] public partial string EffVal1Text { get; set; } = "0";
     [ObservableProperty] public partial string EffVal2Text { get; set; } = "0";
     [ObservableProperty] public partial string EffVal3Text { get; set; } = "0";
-    [ObservableProperty] public partial string EfficacyValuesText { get; set; } = "";
+    [ObservableProperty] public partial string EfficacyValuesText { get; set; } = DefaultEfficacyValues;
     [ObservableProperty] public partial string ThumbText { get; set; } = "";
     [ObservableProperty] public partial string SeText { get; set; } = "";
 
@@ -383,6 +387,17 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
         foreach (var n in new[] { nameof(EffVal1Label), nameof(EffVal2Label), nameof(EffVal3Label), nameof(EffVal1Used), nameof(EffVal2Used), nameof(EffVal3Used) })
             OnPropertyChanged(n);
         FieldChanged(FieldEfficacy);
+    }
+
+    /// <summary>True while a saved effect or the defaults are put into the form: their values stay.</summary>
+    private bool _fillingEffect;
+
+    partial void OnEfficacyIdChanged(long? oldValue, long? newValue)
+    {
+        // Changing the effect by hand starts its values afresh (V3.2, as on the Passive tab).
+        if (_fillingEffect || oldValue == newValue) return;
+        EffVal1Text = EffVal2Text = EffVal3Text = "0";
+        EfficacyValuesText = DefaultEfficacyValues;
     }
 
     partial void OnTargetIdChanged(long? value) => FieldChanged(FieldTarget);
@@ -451,7 +466,9 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
     private void LoadEffectForm(ActiveSkillRow r)
     {
         EditingEffectId = r.Id;
-        EfficacyId = r.EfficacyType;
+        _fillingEffect = true;
+        try { EfficacyId = r.EfficacyType; }
+        finally { _fillingEffect = false; }
         TargetId = r.TargetType;
         SubTargetId = r.SubTargetTypeSetId;
         CalcOptionId = r.CalcOption;
@@ -469,12 +486,15 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
         SelectEffectInternally(null);
         EditingEffectId = null;
         _savedEffect = null;
-        EfficacyId = null;
-        TargetId = null;
-        SubTargetId = 0;
-        CalcOptionId = 2;
+        _fillingEffect = true;
+        try { EfficacyId = null; }
+        finally { _fillingEffect = false; }
+        TargetId = DefaultEffectTarget;
+        SubTargetId = DefaultEffectSubTarget;
+        CalcOptionId = DefaultEffectCalc;
         EffVal1Text = EffVal2Text = EffVal3Text = "0";
-        EfficacyValuesText = ThumbText = SeText = "";
+        EfficacyValuesText = DefaultEfficacyValues;
+        ThumbText = SeText = "";
     }
 
     public ActiveSkillInput? BuildEffect(out string error)
@@ -516,7 +536,7 @@ public sealed partial class ActiveSkillEditorViewModel : ObservableObject
         if (input == null) { Show(error, isError: true); return; }
         ActiveSkillRow? added = null;
         if (!Run(() => added = Db.AddActiveEffect(ModId, input), "")) return;
-        EditingEffectId = null;
+        ClearEffectForm();                                   // V3.2: back to the defaults for the next effect
         LoadEffects();
         Show($"Added effect {added!.Id}.", isError: false);
     }

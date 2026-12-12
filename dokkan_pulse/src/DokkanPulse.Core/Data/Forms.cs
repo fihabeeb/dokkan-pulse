@@ -57,14 +57,79 @@ public sealed partial class PatchDb
     }
 
     /// <summary>
-    /// V3.1 "Add form", from the transforming form (the base mod or one of its forms): copies its two cards with
-    /// the form's card IDs (formID×10 / +1), passive_skill_set_id = form ID, leader_skill_set_id = the base mod ID
-    /// (everything else, card_unique_info_id included, as the source); creates the form's own empty passive set
-    /// (<paramref name="passiveName"/> / <paramref name="description"/>). One save, backup first; then the form is
-    /// added to the mod's entry in mods.json (if that fails, the rows are taken out again). The base's rows are
-    /// never changed.
+    /// "Add form" from the transforming form (the base mod or one of its forms): copies its two cards with the form's
+    /// card IDs (formID×10 / +1), passive_skill_set_id = form ID, leader_skill_set_id = the base mod ID (everything else
+    /// as the source); gives the form its own card identity, copied from the transforming form's (name, kana and set
+    /// relations; V3.2); creates the form's own empty passive set (<paramref name="passiveName"/> /
+    /// <paramref name="description"/>). One save, backup first; then the form is added to the mod's entry in mods.json
+    /// (if that fails, the rows are taken out again). The base's rows are never changed.
     /// </summary>
     public FormInfo AddForm(long modId, long formId, string displayName, long transformsFrom, string passiveName, string description)
+    {
+        var mod = RequireNewForm(modId, formId, transformsFrom, ref passiveName);
+        var (src0, src1) = GetCards(transformsFrom);
+        if (src0 == null || src1 == null)
+            throw new PatchDbException($"{FormName(mod, transformsFrom)} has no cards yet, so there's nothing to start the form from. Create its cards first (Card tab), or choose another start.");
+
+        var now = _clock.Timestamp();
+        var uid = src1.Long("card_unique_info_id") ?? src0.Long("card_unique_info_id");
+        var identity = uid is { } u ? FindIdentity(u) : null;
+        var rows = new List<(string Table, Dictionary<string, object?> Row)> { PassiveSetRow(formId, passiveName, description, now) };
+        rows.AddRange(PlanIdentity(formId, identity?.Name ?? src1.Name, identity?.Kana, identity, now));
+        foreach (var (source, awakened) in new[] { (src0, false), (src1, true) })
+            rows.Add(("cards", new Dictionary<string, object?>(source.With(
+                ("id", IdAllocator.CardId(formId, awakened)),
+                ("passive_skill_set_id", formId),
+                ("leader_skill_set_id", modId),
+                ("card_unique_info_id", formId),
+                ("created_at", now),
+                ("updated_at", now)).Values)));
+        var note = identity != null
+            ? IdentityNote(identity, rows.Count(r => r.Table == IdentitySetTable))
+            : $"The transforming form's identity {uid} exists in neither DB, so the card name was used (no kana).";
+        return WriteNewForm(mod, formId, displayName, transformsFrom, rows, now, note);
+    }
+
+    /// <summary>
+    /// "Add form" by copying an official card or one of my cards (V3.2): like New mod's copy (CharacterCopier), everything
+    /// the character uses goes into the form's IDs, except its leader skill: the form's cards use the base mod's. The form
+    /// gets its own identity copied from the source's. One save, backup first; the source is never changed.
+    /// </summary>
+    public (FormInfo Form, CopySummary Summary) AddFormFromCopy(long modId, long formId, string displayName, long transformsFrom,
+        string passiveName, string description, CopySource source, long cardId)
+    {
+        var mod = RequireNewForm(modId, formId, transformsFrom, ref passiveName);
+        var now = _clock.Timestamp();
+        var plan = PlanCopy(formId, passiveName, description, source, cardId, now, sharedLeaderSetId: modId);
+        if (FirstTakenId(plan) is { } taken) throw new PatchDbException(taken);
+        // Copied cards are written as the source has them (like New mod's copy), so they aren't re-validated.
+        var form = WriteNewForm(mod, formId, displayName, transformsFrom, plan.Rows, now, plan.Summary.IdentityNote, validateCards: false);
+        return (form, plan.Summary with { ModId = formId });
+    }
+
+    /// <summary>
+    /// "Add form" from scratch (V3.2): both cards with the TUR / LR defaults (as New mod from scratch), the form's own
+    /// identity named <paramref name="identityName"/> (kana NULL), its own empty passive set. One save, backup first.
+    /// </summary>
+    public FormInfo AddFormFromScratch(long modId, long formId, string displayName, long transformsFrom, string passiveName,
+        string description, CardRarity rarity, long element, long characterId, string identityName, string cardName)
+    {
+        var mod = RequireNewForm(modId, formId, transformsFrom, ref passiveName);
+        cardName = RequireCardName(cardName);
+        identityName = RequireIdentityName(identityName);
+        if (!CardDefaults.IsValidElement(element)) throw new PatchDbException($"{element} isn't an element (10–14 Super, 20–24 Extreme).");
+
+        var now = _clock.Timestamp();
+        var (c0, c1) = CardDefaults.Create(formId, rarity, element, characterId, formId, cardName, now);
+        var rows = new List<(string Table, Dictionary<string, object?> Row)> { PassiveSetRow(formId, passiveName, description, now) };
+        rows.AddRange(PlanIdentity(formId, identityName, null, null, now));
+        rows.Add(("cards", new Dictionary<string, object?>(c0.With(("leader_skill_set_id", modId)).Values)));
+        rows.Add(("cards", new Dictionary<string, object?>(c1.With(("leader_skill_set_id", modId)).Values)));
+        return WriteNewForm(mod, formId, displayName, transformsFrom, rows, now, "Its own identity, made with the cards from scratch.");
+    }
+
+    /// <summary>The checks every Add form start shares: the mod, the transforming form, the form ID, the passive name.</summary>
+    private ModInfo RequireNewForm(long modId, long formId, long transformsFrom, ref string passiveName)
     {
         var mod = RequireBaseMod(modId);
         if (transformsFrom != modId && mod.FindForm(transformsFrom) == null)
@@ -72,36 +137,38 @@ public sealed partial class PatchDb
         var check = CheckNewFormId(modId, formId.ToString(CultureInfo.InvariantCulture));
         if (!check.IsOk) throw new PatchDbException(check.Error!);
         passiveName = RequireName(passiveName);
+        return mod;
+    }
 
-        var (src0, src1) = GetCards(transformsFrom);
-        if (src0 == null || src1 == null)
-            throw new PatchDbException($"{FormName(mod, transformsFrom)} has no cards yet, so there's nothing to start the form from. Create its cards first (Card tab).");
+    private static (string, Dictionary<string, object?>) PassiveSetRow(long id, string name, string description, string now) =>
+        ("passive_skill_sets", new Dictionary<string, object?>
+        {
+            ["id"] = id, ["name"] = name, ["itemized_description"] = NormalizeDescription(description),
+            ["sougou_only_itemized_description"] = null, ["kobetu_only_itemized_description"] = null,
+            ["created_at"] = now, ["updated_at"] = now,
+        });
 
-        var now = _clock.Timestamp();
-        CardRow FormCard(CardRow source, bool awakened) => source.With(
-            ("id", IdAllocator.CardId(formId, awakened)),
-            ("passive_skill_set_id", formId),
-            ("leader_skill_set_id", modId),
-            ("created_at", now),
-            ("updated_at", now));
-        var c0 = FormCard(src0, false);
-        var c1 = FormCard(src1, true);
-
+    /// <summary>
+    /// Writes a new form's rows in one save (backup first) after checking every ID is free in both DBs, then adds the
+    /// form to the mod's entry in mods.json; if that fails, the rows are taken out again.
+    /// </summary>
+    private FormInfo WriteNewForm(ModInfo mod, long formId, string displayName, long transformsFrom,
+        List<(string Table, Dictionary<string, object?> Row)> rows, string now, string identityNote, bool validateCards = true)
+    {
+        if (validateCards)
+            foreach (var (_, row) in rows.Where(r => r.Table == "cards")) ValidateCard(new CardRow(row));
+        RequireRowsFree(rows);
         Save(conn =>
         {
-            Sql.Execute(conn,
-                "INSERT INTO passive_skill_sets (id, name, itemized_description, sougou_only_itemized_description, " +
-                "kobetu_only_itemized_description, created_at, updated_at) VALUES ($id, $name, $desc, NULL, NULL, $now, $now)",
-                ("$id", formId), ("$name", passiveName), ("$desc", NormalizeDescription(description)), ("$now", now));
-            InsertCard(conn, c0);
-            InsertCard(conn, c1);
+            foreach (var (table, row) in rows) InsertRow(conn, table, row);
         });
 
         var order = mod.FormList.Select(f => f.Order).DefaultIfEmpty(0).Max() + 1;
-        var form = new FormInfo(formId, string.IsNullOrWhiteSpace(displayName) ? $"Form {order}" : displayName.Trim(), order, transformsFrom, now);
+        var form = new FormInfo(formId, string.IsNullOrWhiteSpace(displayName) ? $"Form {order}" : displayName.Trim(), order, transformsFrom, now,
+            identityNote);
         try
         {
-            _mods.AddForm(modId, form);
+            _mods.AddForm(mod.ModId, form);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PatchDbException)
         {
@@ -109,8 +176,7 @@ public sealed partial class PatchDb
             {
                 using var conn = Sql.Open(Path, readOnly: false);
                 Sql.Execute(conn, "BEGIN IMMEDIATE");
-                Sql.Execute(conn, "DELETE FROM cards WHERE id IN ($a, $b)", ("$a", c0.Id), ("$b", c1.Id));
-                Sql.Execute(conn, "DELETE FROM passive_skill_sets WHERE id = $id", ("$id", formId));
+                foreach (var (table, row) in rows) Sql.Execute(conn, $"DELETE FROM \"{table}\" WHERE id = $id", ("$id", row["id"]));
                 Sql.Execute(conn, "COMMIT");
             }
             catch (Exception undo) when (undo is SqliteException or PatchDbException)

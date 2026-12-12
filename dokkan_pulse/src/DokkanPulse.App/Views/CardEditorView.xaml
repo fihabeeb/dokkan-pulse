@@ -46,13 +46,13 @@
                             <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Characters}" SelectedId="{Binding NewCharacterId}"
                                           AutomationProperties.Name="New character" />
                         </HeaderedContentControl>
-                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Card identity" Tag="card_unique_info_id">
-                            <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CardUniqueInfos}" SelectedId="{Binding NewUniqueInfoId}"
-                                          AutomationProperties.Name="New card identity" />
-                        </HeaderedContentControl>
                         <HeaderedContentControl Style="{StaticResource FormField}" Header="Name" Tag="name">
                             <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
                                      AutomationProperties.Name="New card name" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Style="{StaticResource FormField}" Header="Identity name" Tag="identity_name">
+                            <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewIdentityName, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="New card identity name" />
                         </HeaderedContentControl>
 
                         <DockPanel Margin="{StaticResource Above12}">
@@ -87,10 +87,29 @@
                                 <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Characters}" SelectedId="{Binding CharacterId}"
                                               AutomationProperties.Name="Character" />
                             </HeaderedContentControl>
-                            <HeaderedContentControl Style="{StaticResource FormField}" Header="Card identity" Tag="card_unique_info_id">
-                                <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CardUniqueInfos}" SelectedId="{Binding CardUniqueInfoId}"
-                                              AutomationProperties.Name="Card identity" />
-                            </HeaderedContentControl>
+                            <!-- V3.2: the mod's own identity row (card_unique_infos id = mod ID): its name and kana -->
+                            <StackPanel Visibility="{Binding HasOwnIdentity, Converter={StaticResource BoolToVisibility}}">
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Identity name" Tag="identity_name">
+                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding IdentityName, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Card identity name" />
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Identity kana" Tag="identity_kana">
+                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding IdentityKana, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Card identity kana" />
+                                </HeaderedContentControl>
+                                <TextBlock Text="{Binding IdentityNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Below8}"
+                                           Visibility="{Binding IdentityNote, Converter={StaticResource EmptyToCollapsed}}" />
+                            </StackPanel>
+                            <!-- Mods from before V3.2: the shared identity picker, and a way to get an own one -->
+                            <StackPanel Visibility="{Binding HasOwnIdentity, Converter={StaticResource InverseBoolToVisibility}}">
+                                <HeaderedContentControl Style="{StaticResource FormField}" Header="Card identity" Tag="card_unique_info_id">
+                                    <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CardUniqueInfos}" SelectedId="{Binding CardUniqueInfoId}"
+                                                  AutomationProperties.Name="Card identity" />
+                                </HeaderedContentControl>
+                                <Button Content="Give this mod its own identity…" Command="{Binding GiveOwnIdentityCommand}" HorizontalAlignment="Left"
+                                        Margin="{StaticResource Below8}"
+                                        ToolTip="Copy this identity (name, kana, set relations) into a row with the mod's ID and point both cards at it (asks first; a backup is made first)" />
+                            </StackPanel>
                             <HeaderedContentControl Style="{StaticResource FormField}" Header="Element" Tag="element">
                                 <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Elements}" SelectedId="{Binding ElementId}"
                                               AutomationProperties.Name="Element" />

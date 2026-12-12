@@ -27,6 +27,9 @@ public sealed record ModOwnedRows(long ModId, IReadOnlyList<(string Table, long 
             if (Count("active_skill_sets") > 0)
                 parts.Add($"the active skill ({Plural(Count("active_skills"), "effect")}, {Plural(Count("card_active_skills"), "card row")})");
             Add(Count("ultimate_specials"), "own ultimate special");
+            if (Count(PatchDb.IdentityTable) > 0)
+                parts.Add(Count(PatchDb.IdentitySetTable) == 0 ? "its own card identity"
+                    : $"its own card identity ({Plural(Count(PatchDb.IdentitySetTable), "set relation")})");
             parts.Add($"the passive set ({Plural(Count("passive_skills"), "passive row")}, {Plural(Count("passive_skill_set_relations"), "relation")})");
             Add(Count("skill_causalities"), "own condition");
             return string.Join(", ", parts);
@@ -133,6 +136,10 @@ public sealed partial class PatchDb
             if (others == 0) rows.Add(("ultimate_specials", modId));
             else keptUltimate = true;
         }
+
+        // Its own card identity (id = mod ID, V3.2) and that identity's set relations (its prefix scheme); never anyone else's.
+        AddAll(IdentityTable, Ids(IdentityTable, "id = $m", ("$m", modId)));
+        AddAll(IdentitySetTable, Ids(IdentitySetTable, "card_unique_info_id = $m", ("$m", modId)).Where(Own));
 
         // Passive set, its rows and relations.
         AddAll("passive_skill_sets", Ids("passive_skill_sets", "id = $m", ("$m", modId)));

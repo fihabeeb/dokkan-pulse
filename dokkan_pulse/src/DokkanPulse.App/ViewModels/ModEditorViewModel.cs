@@ -173,12 +173,10 @@ public sealed partial class ModEditorViewModel : ObservableObject
     {
         try
         {
-            NewForm = new AddFormViewModel(Db, BaseModId, ModId, ConfirmLeave, created =>
+            NewForm = new AddFormViewModel(_services, BaseModId, ModId, ConfirmLeave, created =>
             {
                 NewForm = null;
-                var message = $"Created form {created.FormId} \"{created.DisplayName}\": both cards copied from {created.TransformsFrom}, " +
-                              "its own empty passive set, and the default 12-Ki SA started on the Super Attacks tab (fill in its animations and save it).";
-                _open?.Invoke(new NewModResult(created.FormId, CardTab, message, StartDefaultSa: true));
+                _open?.Invoke(created);
             }, () => NewForm = null);
         }
         catch (PatchDbException ex) { _dialogs.Error(ex.Message); }

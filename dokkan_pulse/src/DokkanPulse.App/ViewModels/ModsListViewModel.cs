@@ -284,7 +284,6 @@ public sealed partial class NewModViewModel : ObservableObject
     // ------------------------------------------------------------------ from scratch (as on the Card tab)
 
     public IPickList? Characters => _services.Game?.Characters;
-    public IPickList? CardUniqueInfos => _services.Game?.CardUniqueInfos;
     public IPickList? Elements => _services.Codes.Has(CodeKind.Element) ? _services.Codes.Elements : null;
 
     [ObservableProperty] public partial bool NewIsLr { get; set; }
@@ -299,16 +298,14 @@ public sealed partial class NewModViewModel : ObservableObject
 
     [ObservableProperty] public partial long? NewElementId { get; set; }
     [ObservableProperty] public partial long? NewCharacterId { get; set; }
-    [ObservableProperty] public partial long? NewUniqueInfoId { get; set; }
     [ObservableProperty] public partial string NewName { get; set; } = "";
 
-    /// <summary>The card name follows the card identity's name unless it was typed by hand.</summary>
-    partial void OnNewUniqueInfoIdChanged(long? oldValue, long? newValue)
+    /// <summary>The mod's own card identity's name (V3.2); follows the card name unless typed by hand.</summary>
+    [ObservableProperty] public partial string NewIdentityName { get; set; } = "";
+
+    partial void OnNewNameChanged(string? oldValue, string newValue)
     {
-        var list = _services.Game?.CardUniqueInfos;
-        if (list == null || newValue is not { } id || list.Find(id) is not { } item) return;
-        var oldName = oldValue is { } o ? list.NameOf(o) : "";
-        if (NewName.Trim().Length == 0 || NewName.Trim() == oldName) NewName = item.Name;
+        if (NewIdentityName.Trim().Length == 0 || NewIdentityName.Trim() == (oldValue ?? "").Trim()) NewIdentityName = newValue;
     }
 
     // ------------------------------------------------------------------ create
@@ -351,15 +348,15 @@ public sealed partial class NewModViewModel : ObservableObject
     {
         if (NewElementId is not { } element || !CardDefaults.IsValidElement(element)) { Error = "Choose an element (10–14 Super, 20–24 Extreme)."; return; }
         if (NewCharacterId is not { } character) { Error = "Choose a character."; return; }
-        if (NewUniqueInfoId is not { } unique) { Error = "Choose the card identity (card_unique_info)."; return; }
         if (NewName.Trim().Length == 0) { Error = "Type the card name."; return; }
+        if (NewIdentityName.Trim().Length == 0) { Error = "Type the card identity name."; return; }
         var rarity = NewIsLr ? CardRarity.Lr : CardRarity.Tur;
 
         Db.CreateMod(modId, DisplayName, PassiveName, Description);
         string message;
         try
         {
-            Db.CreateCards(modId, rarity, element, character, unique, NewName);
+            Db.CreateCards(modId, rarity, element, character, NewIdentityName, NewName);
             message = $"Created {(NewIsLr ? "LR" : "TUR")} cards {IdAllocator.BaseCardId(modId)} and {IdAllocator.AwakenedCardId(modId)}. " +
                       "The default 12-Ki SA is ready to fill in on the Super Attacks tab.";
         }

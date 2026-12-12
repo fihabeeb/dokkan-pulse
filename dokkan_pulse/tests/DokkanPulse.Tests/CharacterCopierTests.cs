@@ -113,7 +113,8 @@ public sealed class CharacterCopierTests(GameDbFixture game) : IDisposable
         var cards = Rows("cards", $"id IN ({b0}, {b1})");
         foreach (var (old, @new) in new[] { (1549760L, b0), (1549761L, b1) })
         {
-            AssertSame("cards", srcCards[old], cards[@new], "passive_skill_set_id", "leader_skill_set_id", "open_at");
+            AssertSame("cards", srcCards[old], cards[@new], "passive_skill_set_id", "leader_skill_set_id", "open_at", "card_unique_info_id");
+            Assert.Equal(mod, L(cards[@new]["card_unique_info_id"]));                 // V3.2: its own identity
             Assert.Equal((mod, mod), (L(cards[@new]["passive_skill_set_id"]), L(cards[@new]["leader_skill_set_id"])));
             Assert.Null(cards[@new]["optimal_awakening_grow_type"]);
             Assert.Equal((now, now, now), (cards[@new]["open_at"], cards[@new]["created_at"], cards[@new]["updated_at"]));
@@ -183,7 +184,7 @@ public sealed class CharacterCopierTests(GameDbFixture game) : IDisposable
             Assert.False(IdAllocator.BelongsTo(n, Source) || n is 1549760 or 1549761, $"The copy still points at {n}: {line}");
         }
 
-        Assert.Equal("2 cards, 18 categories, 2 SAs / 9 effects, leader 2 rows, passive 51 rows, active 1 effect, 5 conditions re-created, 9 built-in kept. " +
+        Assert.Equal("2 cards, 18 categories, 2 SAs / 9 effects, leader 2 rows, passive 51 rows, active 1 effect, 5 conditions re-created, 9 built-in kept, own card identity. " +
                      "3 \"cancel ability\" effect(s) now cancel the copy's own passive / active skill.", summary.Text);
     }
 
@@ -248,7 +249,7 @@ public sealed class CharacterCopierTests(GameDbFixture game) : IDisposable
 
         var (a0, a1) = Db.GetCards(a);
         var (b0, b1) = Db.GetCards(b);
-        string[] own = ["id", "passive_skill_set_id", "leader_skill_set_id"];
+        string[] own = ["id", "passive_skill_set_id", "leader_skill_set_id", "card_unique_info_id"];
         Assert.True(a0!.SameAs(b0!, own));
         Assert.True(a1!.SameAs(b1!, own));
         Assert.NotEqual(a0.Long("hp_init"), a1.Long("hp_init")); // the base and awakened cards really are the two different cards
@@ -318,7 +319,7 @@ public sealed class CharacterCopierTests(GameDbFixture game) : IDisposable
     {
         var a = FreeMod();
         Db.CreateMod(a, "", "Source", "");
-        Db.CreateCards(a, CardRarity.Tur, 13, 823, 594, "Goku");
+        Db.CreateCards(a, CardRarity.Tur, 13, 823, "Goku", "Goku");
         var input = new PassiveInput { EfficacyType = 1, Conditions = Core.Conditions.ConditionExpression.ParseEditable("new1") };
         Db.AddPassive(a, input, [new CausalityInput(5, 9)]);
         Db.AddPassive(a, input, [new CausalityInput(5, 9)]);
@@ -338,7 +339,7 @@ public sealed class CharacterCopierTests(GameDbFixture game) : IDisposable
     {
         var a = FreeMod();
         Db.CreateMod(a, "", "Source", "");
-        Db.CreateCards(a, CardRarity.Tur, 22, 823, 594, "Goku");
+        Db.CreateCards(a, CardRarity.Tur, 22, 823, "Goku", "Goku");
         _env.Execute($"DELETE FROM cards WHERE id = {IdAllocator.BaseCardId(a)}");
 
         var b = Db.SuggestFreeModId(a + 1);
@@ -401,7 +402,7 @@ public sealed class NewModStartTests : IDisposable
         form.NewIsLr = true;
         form.NewElementId = 13;
         form.NewCharacterId = 823;
-        form.NewUniqueInfoId = 594;
+        form.NewName = "Goku (Ultra Instinct)";
         Assert.NotEqual("", form.NewName);
         form.CreateCommand.Execute(null);
 

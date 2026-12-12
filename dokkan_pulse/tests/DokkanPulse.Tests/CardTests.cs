@@ -113,10 +113,12 @@ public sealed class CardDbTests(GameDbFixture game) : IDisposable
         foreach (var (mod, el) in new[] { (modA, element), (modB, element == 13 ? 24L : 10L) })
         {
             var backupsBefore = Directory.Exists(_env.BackupsFolder) ? Directory.GetFiles(_env.BackupsFolder, "*.sqlite").Length : 0;
-            Db.CreateCards(mod, lr ? CardRarity.Lr : CardRarity.Tur, el, 823, 594, "Goku (Ultra Instinct)");
+            Db.CreateCards(mod, lr ? CardRarity.Lr : CardRarity.Tur, el, 823, "Goku (Ultra Instinct)", "Goku (Ultra Instinct)");
 
-            AssertCard(Expected(mod, lr, el, awakened: false, 823, 594, "Goku (Ultra Instinct)"), mod * 10);
-            AssertCard(Expected(mod, lr, el, awakened: true, 823, 594, "Goku (Ultra Instinct)"), mod * 10 + 1);
+            // V3.2: both cards use the mod's own identity row.
+            AssertCard(Expected(mod, lr, el, awakened: false, 823, mod, "Goku (Ultra Instinct)"), mod * 10);
+            AssertCard(Expected(mod, lr, el, awakened: true, 823, mod, "Goku (Ultra Instinct)"), mod * 10 + 1);
+            Assert.Equal(("Goku (Ultra Instinct)", (string?)null), (Db.GetOwnIdentity(mod)!.Name, Db.GetOwnIdentity(mod)!.Kana));
             Assert.Equal(backupsBefore + 1, Directory.GetFiles(_env.BackupsFolder, "*.sqlite").Length);   // one save, one backup
         }
     }
@@ -134,7 +136,7 @@ public sealed class CardDbTests(GameDbFixture game) : IDisposable
         Assert.Null(CardDefaults.PotentialBoardId(13, awakened: false));
         Assert.False(CardDefaults.IsValidElement(15));
         Assert.False(CardDefaults.IsValidElement(0));
-        Assert.Throws<PatchDbException>(() => Db.CreateCards(NewMod(), CardRarity.Tur, 15, 823, 594, "x"));
+        Assert.Throws<PatchDbException>(() => Db.CreateCards(NewMod(), CardRarity.Tur, 15, 823, "x", "x"));
     }
 
     [Fact]
@@ -145,7 +147,7 @@ public sealed class CardDbTests(GameDbFixture game) : IDisposable
         Assert.Contains(1000400L, game.Game.IdsIn("cards"));
         var cardsBefore = _env.Count("SELECT count(*) FROM cards");
 
-        var ex = Assert.Throws<PatchDbException>(() => Db.CreateCards(100040, CardRarity.Tur, 13, 823, 594, "x"));
+        var ex = Assert.Throws<PatchDbException>(() => Db.CreateCards(100040, CardRarity.Tur, 13, 823, "x", "x"));
         Assert.Contains("card 1000400 already exists in the game DB", ex.Message);
         Assert.Contains("card 1000401 already exists in the game DB", ex.Message);
         Assert.Equal(cardsBefore, _env.Count("SELECT count(*) FROM cards"));
@@ -169,7 +171,7 @@ public sealed class CardDbTests(GameDbFixture game) : IDisposable
         }
         var before = Stored(mod * 10 + 1);
 
-        var ex = Assert.Throws<PatchDbException>(() => Db.CreateCards(mod, CardRarity.Lr, 13, 823, 594, "x"));
+        var ex = Assert.Throws<PatchDbException>(() => Db.CreateCards(mod, CardRarity.Lr, 13, 823, "x", "x"));
         Assert.Contains($"card {mod * 10 + 1} already exists in the patches DB", ex.Message);
         Assert.Equal(0, _env.Count($"SELECT count(*) FROM cards WHERE id = {mod * 10}"));
         Assert.Equal(before, Stored(mod * 10 + 1));
@@ -179,7 +181,7 @@ public sealed class CardDbTests(GameDbFixture game) : IDisposable
     public void Saving_unchanged_cards_writes_nothing_and_a_change_writes_both_in_one_save()
     {
         var mod = NewMod();
-        Db.CreateCards(mod, CardRarity.Lr, 13, 823, 594, "Goku");
+        Db.CreateCards(mod, CardRarity.Lr, 13, 823, "Goku", "Goku");
         var backups = Directory.GetFiles(_env.BackupsFolder, "*.sqlite").Length;
         var (c0, c1) = Db.GetCards(mod);
 
@@ -216,7 +218,7 @@ public sealed class CardDbTests(GameDbFixture game) : IDisposable
     public void Remove_cards_deletes_only_the_two_card_rows()
     {
         var mod = NewMod();
-        Db.CreateCards(mod, CardRarity.Tur, 10, 823, 594, "x");
+        Db.CreateCards(mod, CardRarity.Tur, 10, 823, "x", "x");
         var others = _env.Count("SELECT count(*) FROM cards") - 2;
         var passiveSets = _env.Count("SELECT count(*) FROM passive_skill_sets");
 
@@ -284,7 +286,7 @@ public sealed class CardTabTests : IDisposable
         card.NewIsLr = lr;
         card.NewElementId = element;
         card.NewCharacterId = 823;
-        card.NewUniqueInfoId = 594;
+        card.NewName = "Goku (Ultra Instinct)";
         card.CreateCardsCommand.Execute(null);
         Assert.False(card.MessageIsError, card.Message);
         Assert.True(card.HasCards);
@@ -304,7 +306,7 @@ public sealed class CardTabTests : IDisposable
     }
 
     [Fact]
-    public void Create_cards_asks_for_identity_and_the_name_follows_the_card_identity()
+    public void Create_cards_asks_for_the_identity_name_which_follows_the_card_name()
     {
         var editor = NewModEditor();
         var card = editor.Card;
@@ -313,14 +315,17 @@ public sealed class CardTabTests : IDisposable
         Assert.True(card.MessageIsError);                       // element not chosen
         Assert.True(card.HasNoCards);
 
-        card.NewUniqueInfoId = 594;
-        Assert.Equal("Goku (Ultra Instinct)", card.NewName);
-        card.NewName = "My Goku";
-        card.NewUniqueInfoId = 1;
-        Assert.Equal("My Goku", card.NewName);                  // typed by hand: kept
+        card.NewName = "Goku (Ultra Instinct)";
+        Assert.Equal("Goku (Ultra Instinct)", card.NewIdentityName);   // the identity name follows the card name …
+        card.NewIdentityName = "My Goku";
+        card.NewName = "Goku";
+        Assert.Equal("My Goku", card.NewIdentityName);                 // … unless typed by hand
 
         Created(editor, lr: true);
-        Assert.Equal("My Goku", card.Name);
+        Assert.Equal("Goku (Ultra Instinct)", card.Name);
+        Assert.True(card.HasOwnIdentity);                              // V3.2: its own identity row
+        Assert.Equal("My Goku", card.IdentityName);
+        Assert.Equal(editor.ModId, card.CardUniqueInfoId);
         Assert.Equal("5", Field(card, "rarity").Base);
         Assert.Equal("150", Field(card, "lv_max").Base);
         Assert.Equal("150", Field(card, "lv_max").Awakened);
@@ -371,8 +376,8 @@ public sealed class CardTabTests : IDisposable
 
         card.FocusField("link_skill1_id");
         Assert.Equal("1 – High Compatibility", card.DetailsValue);
-        card.FocusField(CardEditorViewModel.FieldUniqueInfo);
-        Assert.Equal("594 – Goku (Ultra Instinct)", card.DetailsValue);
+        card.FocusField(CardEditorViewModel.FieldIdentityName);                 // V3.2: its own identity's name
+        Assert.Equal("Goku (Ultra Instinct)", card.DetailsValue);
         card.FocusField("hp_init");
         Assert.Equal("0 card: 4365   ·   1 card: 5325", card.DetailsValue);
 

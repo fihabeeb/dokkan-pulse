@@ -183,7 +183,7 @@
                     <TextBlock Text="{Binding SourceDetail}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}"
                                Visibility="{Binding SourceDetail, Converter={StaticResource EmptyToCollapsed}}" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Above4}"
-                               Text="Both cards, categories, passive, leader skill, Super Attacks and active skill are copied into this mod's own IDs in one save. The source isn't changed." />
+                               Text="Both cards, categories, passive, leader skill, Super Attacks, active skill and the card identity are copied into this mod's own IDs in one save. The source isn't changed." />
                 </StackPanel>
 
                 <!-- From scratch: as the Card tab's Create cards -->
@@ -199,12 +199,12 @@
                     <TextBlock Text="Character" Style="{StaticResource FieldHeading}" />
                     <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Characters}" SelectedId="{Binding NewCharacterId}"
                                   AutomationProperties.Name="New character" Margin="{StaticResource Below8}" />
-                    <TextBlock Text="Card identity" Style="{StaticResource FieldHeading}" />
-                    <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding CardUniqueInfos}" SelectedId="{Binding NewUniqueInfoId}"
-                                  AutomationProperties.Name="New card identity" Margin="{StaticResource Below8}" />
                     <TextBlock Text="Card name" Style="{StaticResource FieldHeading}" />
                     <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="New card name" />
+                             AutomationProperties.Name="New card name" Margin="{StaticResource Below8}" />
+                    <TextBlock Text="Card identity name (the mod's own card_unique_infos row)" Style="{StaticResource FieldHeading}" />
+                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewIdentityName, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="New card identity name" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Above4}"
                                Text="Makes both cards with the TUR / LR defaults, then opens the Card tab; the default 12-Ki SA is ready to fill in." />
                 </StackPanel>

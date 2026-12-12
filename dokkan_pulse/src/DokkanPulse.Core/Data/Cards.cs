@@ -285,25 +285,50 @@ public sealed partial class PatchDb
     /// <summary>
     /// Creates both cards from scratch (TUR or LR defaults, element rules) in one save:
     /// backup first, one transaction. Refuses if either card ID exists in either DB.
+    /// V3.2: the mod / form gets its own card identity (card_unique_infos id = its ID, named
+    /// <paramref name="identityName"/>, kana NULL) and both cards use it; when it already has its own row (cards
+    /// removed and made again), that row is kept and renamed.
     /// </summary>
     public (CardRow Base, CardRow Awakened) CreateCards(long modId, CardRarity rarity, long element,
-        long characterId, long cardUniqueInfoId, string name)
+        long characterId, string identityName, string name)
     {
         RequireMod(modId);
         name = RequireCardName(name);
+        identityName = RequireIdentityName(identityName);
         if (!CardDefaults.IsValidElement(element)) throw new PatchDbException($"{element} isn't an element (10–14 Super, 20–24 Extreme).");
         if (CardIdProblem(modId) is { } problem) throw new PatchDbException(problem);
 
-        var (c0, c1) = CardDefaults.Create(modId, rarity, element, characterId, cardUniqueInfoId, name, _clock.Timestamp());
+        var now = _clock.Timestamp();
+        var rows = ScratchCardRows(modId, rarity, element, characterId, identityName, name, now, out var own);
+        RequireRowsFree(rows.Where(r => r.Table != "cards"));
+        Save(conn =>
+        {
+            foreach (var (table, row) in rows)
+                if (table == "cards") InsertCard(conn, new CardRow(row));
+                else InsertRow(conn, table, row);
+            if (own) UpdateIdentity(conn, modId, identityName, GetOwnIdentity(modId)!.Kana, now);
+        });
+        _mods.SetIdentityFrom(modId, "Its own identity, made with the cards from scratch.");
+        return GetCardsOrThrow(modId);
+    }
+
+    /// <summary>
+    /// The rows of both from-scratch cards (using card_unique_info_id = <paramref name="modId"/>) and the own identity
+    /// row, unless the mod already has one (<paramref name="ownExists"/>). Leader skill = the base mod's.
+    /// </summary>
+    private List<(string Table, Dictionary<string, object?> Row)> ScratchCardRows(long modId, CardRarity rarity, long element,
+        long characterId, string identityName, string name, string now, out bool ownExists)
+    {
+        var (c0, c1) = CardDefaults.Create(modId, rarity, element, characterId, modId, name, now);
         // A form's cards use the base mod's leader skill (V3).
         c0 = c0.With(("leader_skill_set_id", LeaderSetIdFor(modId)));
         c1 = c1.With(("leader_skill_set_id", LeaderSetIdFor(modId)));
-        Save(conn =>
-        {
-            InsertCard(conn, c0);
-            InsertCard(conn, c1);
-        });
-        return GetCardsOrThrow(modId);
+        ownExists = GetOwnIdentity(modId) != null;
+        var rows = new List<(string, Dictionary<string, object?>)>();
+        if (!ownExists) rows.AddRange(PlanIdentity(modId, identityName, null, null, now));
+        rows.Add(("cards", new Dictionary<string, object?>(c0.Values)));
+        rows.Add(("cards", new Dictionary<string, object?>(c1.Values)));
+        return rows;
     }
 
     /// <summary>
@@ -311,7 +336,13 @@ public sealed partial class PatchDb
     /// (id, passive skill set = mod / form ID, leader skill set = the base mod ID, optimal_awakening_grow_type NULL, created_at) and
     /// updated_at becomes now. Returns false, writing nothing, when nothing changed.
     /// </summary>
-    public bool UpdateCards(long modId, CardRow newBase, CardRow newAwakened)
+    public bool UpdateCards(long modId, CardRow newBase, CardRow newAwakened) => UpdateCards(modId, newBase, newAwakened, null, null);
+
+    /// <summary>
+    /// Like <see cref="UpdateCards(long, CardRow, CardRow)"/>, and (V3.2) the mod's own card identity's name / kana in the
+    /// same save, when <paramref name="identityName"/> is given and the mod has its own identity row.
+    /// </summary>
+    public bool UpdateCards(long modId, CardRow newBase, CardRow newAwakened, string? identityName, string? identityKana)
     {
         RequireMod(modId);
         var (old0, old1) = GetCards(modId);
@@ -332,13 +363,22 @@ public sealed partial class PatchDb
 
         var new0 = Prepare(newBase, old0, false);
         var new1 = Prepare(newAwakened, old1, true);
-        if (new0.SameAs(old0) && new1.SameAs(old1)) return false;
+        var own = identityName == null ? null : GetOwnIdentity(modId);
+        if (own != null) RequireIdentityName(identityName);
+        var identityChanged = own != null &&
+            (own.Name != identityName!.Trim() || own.Kana != (string.IsNullOrWhiteSpace(identityKana) ? null : identityKana.Trim()));
+        var cardsChanged = !new0.SameAs(old0) || !new1.SameAs(old1);
+        if (!cardsChanged && !identityChanged) return false;
 
         var now = _clock.Timestamp();
         Save(conn =>
         {
-            UpdateCard(conn, new0.With(("updated_at", now)));
-            UpdateCard(conn, new1.With(("updated_at", now)));
+            if (cardsChanged)
+            {
+                UpdateCard(conn, new0.With(("updated_at", now)));
+                UpdateCard(conn, new1.With(("updated_at", now)));
+            }
+            if (identityChanged) UpdateIdentity(conn, modId, identityName!, identityKana, now);
         });
         return true;
     }

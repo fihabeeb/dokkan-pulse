@@ -435,9 +435,12 @@ public sealed partial class SuperAttacksEditorViewModel : ObservableObject
     [ObservableProperty] public partial SpecialRowItem? SelectedEffect { get; set; }
 
     [ObservableProperty] public partial string EffectType { get; set; } = SuperAttackDefaults.NormalEfficacy;
+    /// <summary>A new / cleared effect's defaults (V3.2, as on the Passive tab): target 1, calc 2, values 0.</summary>
+    public const long DefaultEffectTarget = 1, DefaultEffectCalc = 2;
+
     [ObservableProperty] public partial long? EfficacyId { get; set; }
-    [ObservableProperty] public partial long? TargetId { get; set; }
-    [ObservableProperty] public partial long? CalcOptionId { get; set; } = 2;
+    [ObservableProperty] public partial long? TargetId { get; set; } = DefaultEffectTarget;
+    [ObservableProperty] public partial long? CalcOptionId { get; set; } = DefaultEffectCalc;
     [ObservableProperty] public partial string TurnText { get; set; } = "1";
     [ObservableProperty] public partial string ProbText { get; set; } = "100";
     [ObservableProperty] public partial string EffValue1Text { get; set; } = "0";
@@ -461,6 +464,15 @@ public sealed partial class SuperAttacksEditorViewModel : ObservableObject
         foreach (var n in new[] { nameof(EffValue1Label), nameof(EffValue2Label), nameof(EffValue3Label), nameof(EffValue1Used), nameof(EffValue2Used), nameof(EffValue3Used) })
             OnPropertyChanged(n);
         FieldChanged(FieldEfficacy);
+    }
+
+    /// <summary>True while a saved effect or the defaults are put into the form: their values stay.</summary>
+    private bool _fillingEffect;
+
+    partial void OnEfficacyIdChanged(long? oldValue, long? newValue)
+    {
+        // Changing the effect by hand starts its values afresh (V3.2, as on the Passive tab).
+        if (!_fillingEffect && oldValue != newValue) EffValue1Text = EffValue2Text = EffValue3Text = "0";
     }
 
     partial void OnTargetIdChanged(long? value) => FieldChanged(FieldTarget);
@@ -536,7 +548,9 @@ public sealed partial class SuperAttacksEditorViewModel : ObservableObject
     {
         EditingEffectId = r.Id;
         EffectType = r.Type;
-        EfficacyId = r.EfficacyType;
+        _fillingEffect = true;
+        try { EfficacyId = r.EfficacyType; }
+        finally { _fillingEffect = false; }
         TargetId = r.TargetType;
         CalcOptionId = r.CalcOption;
         TurnText = Text(r.Turn);
@@ -554,9 +568,11 @@ public sealed partial class SuperAttacksEditorViewModel : ObservableObject
         EditingEffectId = null;
         _savedEffect = null;
         EffectType = SuperAttackDefaults.NormalEfficacy;
-        EfficacyId = null;
-        TargetId = null;
-        CalcOptionId = 2;
+        _fillingEffect = true;
+        try { EfficacyId = null; }
+        finally { _fillingEffect = false; }
+        TargetId = DefaultEffectTarget;
+        CalcOptionId = DefaultEffectCalc;
         TurnText = "1";
         ProbText = "100";
         EffValue1Text = EffValue2Text = EffValue3Text = "0";
@@ -608,11 +624,10 @@ public sealed partial class SuperAttacksEditorViewModel : ObservableObject
         if (input == null) { Show(error, isError: true); return; }
         SpecialRow? added = null;
         if (!Run(() => added = Db.AddSpecial(setId, input, created), "")) return;
-        EditingEffectId = null;
-        EffectConditions.Load(added!.CausalityConditions);
+        ClearEffectForm();                                   // V3.2: back to the defaults for the next effect
         LoadEffects();
         RefreshItems();
-        Show($"Added effect {added.Id}.", isError: false);
+        Show($"Added effect {added!.Id}.", isError: false);
     }
 
     [RelayCommand(CanExecute = nameof(IsEditingEffect))]

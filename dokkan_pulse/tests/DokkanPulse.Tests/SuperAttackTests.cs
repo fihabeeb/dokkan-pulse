@@ -21,7 +21,7 @@ public sealed class SuperAttackDbTests(GameDbFixture game) : IDisposable
     {
         var id = Db.SuggestFreeModId(123456);
         Db.CreateMod(id, $"SA test {id}", $"SA test {id}", "");
-        Db.CreateCards(id, CardRarity.Lr, 13, 823, 594, "Goku");
+        Db.CreateCards(id, CardRarity.Lr, 13, 823, "Goku", "Goku");
         return id;
     }
 
@@ -228,7 +228,7 @@ public sealed class SuperAttackDbTests(GameDbFixture game) : IDisposable
         var set = new SpecialSetInput { Name = "X", IncreaseRate = 200, LvBonus = 5 };
         Assert.Contains("Create the cards first", Assert.Throws<PatchDbException>(() =>
             Db.AddSuperAttack(mod, set, new CardSpecialInput { BaseViewId = 1, AwakenedViewId = 2 })).Message);
-        Db.CreateCards(mod, CardRarity.Tur, 10, 1, 1, "x");
+        Db.CreateCards(mod, CardRarity.Tur, 10, 1, "x", "x");
         Assert.Throws<PatchDbException>(() => Db.AddSuperAttack(mod, set with { Name = " " }, new CardSpecialInput { BaseViewId = 1, AwakenedViewId = 2 }));
         Assert.Throws<PatchDbException>(() => Db.AddSuperAttack(mod, set, new CardSpecialInput { BaseViewId = 1 }));
         Assert.Throws<PatchDbException>(() => Db.AddSuperAttack(mod, set, new CardSpecialInput { Style = "Big", BaseViewId = 1, AwakenedViewId = 2 }));
@@ -288,7 +288,7 @@ public sealed class SuperAttackClashTests : IDisposable
     public void Clashing_set_and_effect_ids_are_refused_and_nothing_is_written()
     {
         var db = _env.Db;
-        db.CreateCards(Mod, CardRarity.Tur, 13, 1, 1, "x");
+        db.CreateCards(Mod, CardRarity.Tur, 13, 1, "x", "x");
         var set = new SpecialSetInput { Name = "SA", IncreaseRate = 200, LvBonus = 5 };
         var cards = new CardSpecialInput { BaseViewId = 1, AwakenedViewId = 2 };
         var sa1 = db.AddSuperAttack(Mod, set, cards);                          // set 345678: free
@@ -328,7 +328,7 @@ public sealed class SuperAttacksTabTests : IDisposable
         {
             editor.Card.NewElementId = 13;
             editor.Card.NewCharacterId = 823;
-            editor.Card.NewUniqueInfoId = 594;
+            editor.Card.NewName = "Goku (Ultra Instinct)";
             editor.Card.CreateCardsCommand.Execute(null);
             Assert.True(editor.Card.HasCards);
         }
@@ -359,7 +359,7 @@ public sealed class SuperAttacksTabTests : IDisposable
 
         editor.Card.NewElementId = 13;
         editor.Card.NewCharacterId = 823;
-        editor.Card.NewUniqueInfoId = 594;
+        editor.Card.NewName = "Goku (Ultra Instinct)";
         editor.Card.CreateCardsCommand.Execute(null);
         Assert.True(sa.HasCards);
         Assert.True(sa.CanAddDefault);
