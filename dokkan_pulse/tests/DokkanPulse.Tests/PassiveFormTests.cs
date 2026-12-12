@@ -1,4 +1,4 @@
-﻿using DokkanPulse.App.Services;
+using DokkanPulse.App.Services;
 using DokkanPulse.App.ViewModels;
 using DokkanPulse.Core;
 using DokkanPulse.Core.Data;

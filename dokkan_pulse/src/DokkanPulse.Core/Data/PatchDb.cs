@@ -49,10 +49,11 @@ public sealed partial class PatchDb
     // =====================================================================
 
     /// <summary>
-    /// Checks a typed mod ID: 6 digits, not already one of the app's mods, and none of its rows
+    /// Checks a typed mod ID: 6 digits, not already one of the app's mods or forms, and none of its rows
     /// already exists in EITHER database – in the V1 tables (passive_skills,
-    /// passive_skill_set_relations, passive_skill_sets, skill_causalities) and the V2 character
-    /// tables (the two card IDs, the prefixed rows, leader/active skill sets = the mod ID).
+    /// passive_skill_set_relations, passive_skill_sets, skill_causalities), the V2 character
+    /// tables (the two card IDs, the prefixed rows, leader/active skill sets = the mod ID) and the V3
+    /// tables (battle_params ids and param_no, card_unique_infos, card_unique_info_set_relations).
     /// See <see cref="IdAllocator.Schemes"/>. When refused, suggests the next free ID.
     /// </summary>
     public ModIdCheck CheckNewModId(string? text)
@@ -61,8 +62,8 @@ public sealed partial class PatchDb
         if (formatError != null)
             return new ModIdCheck(null, formatError, [], SuggestFreeModId());
 
-        if (_mods.Find(modId) != null)
-            return new ModIdCheck(modId, $"{modId} is already one of your mods.", [], SuggestFreeModId(modId + 1));
+        if (_mods.FindOwner(modId) is { } owner)
+            return new ModIdCheck(modId, TakenText(owner), [], SuggestFreeModId(modId + 1));
 
         var clashes = ClashesFor(modId);
         if (clashes.Count > 0)
@@ -88,7 +89,13 @@ public sealed partial class PatchDb
             .ToList();
     }
 
-    private static int TableOrder(string table) => IdAllocator.Schemes.Keys.ToList().IndexOf(table);
+    private static int TableOrder(string label) =>
+        IdAllocator.CheckedColumns.Select(c => IdAllocator.ColumnLabel(c.Table, c.Column)).ToList().IndexOf(label);
+
+    /// <summary>"449966 is already one of your mods." / "… is already form "SSB" of mod 149966."</summary>
+    private static string TakenText(ModOwner owner) =>
+        owner.Form is { } f ? $"{f.FormId} is already form \"{f.DisplayName}\" of your mod {owner.Mod.ModId}."
+                            : $"{owner.Mod.ModId} is already one of your mods.";
 
     /// <summary>
     /// All 6-digit mod IDs that can't be used. Each existing row blocks at most one mod ID
@@ -96,7 +103,7 @@ public sealed partial class PatchDb
     /// </summary>
     public IReadOnlySet<long> BlockedModIds()
     {
-        var blocked = new HashSet<long>(_mods.Load().Select(m => m.ModId));
+        var blocked = new HashSet<long>(_mods.AllIds());
         blocked.UnionWith(_game.BlockedModIds);
         foreach (var (_, scheme, id) in PatchIds())
             if (IdAllocator.BlockedModId(scheme, id) is { } modId) blocked.Add(modId);
@@ -114,14 +121,17 @@ public sealed partial class PatchDb
         throw new PatchDbException("No free 6-digit mod IDs left.");
     }
 
-    /// <summary>IDs of the V1 and V2 tables in this DB (V2 tables it doesn't have are skipped).</summary>
+    /// <summary>
+    /// IDs of the V1–V3 tables in this DB (tables it doesn't have are skipped), plus the other columns holding
+    /// mod IDs (battle_params.param_no), labelled "table.column".
+    /// </summary>
     private List<(string Table, IdScheme Scheme, long Id)> PatchIds()
     {
         using var conn = Sql.Open(Path, readOnly: true);
         var all = new List<(string, IdScheme, long)>();
-        foreach (var (table, scheme) in IdAllocator.Schemes)
-        foreach (var id in Sql.IdsIfExists(conn, table))
-            all.Add((table, scheme, id));
+        foreach (var (table, column, scheme) in IdAllocator.CheckedColumns)
+        foreach (var id in Sql.ValuesIfExists(conn, table, column))
+            all.Add((IdAllocator.ColumnLabel(table, column), scheme, id));
         return all;
     }
 
@@ -198,7 +208,7 @@ public sealed partial class PatchDb
     /// </summary>
     public void UpdateMod(long modId, string displayName, string passiveName, string description)
     {
-        var mod = RequireMod(modId);
+        var owner = RequireMod(modId);
         passiveName = RequireName(passiveName);
         var passiveIds = GetPassives(modId).Select(p => p.Id).ToList();
 
@@ -213,8 +223,14 @@ public sealed partial class PatchDb
                     ("$id", id), ("$name", passiveName), ("$now", now));
         });
 
-        if (!string.IsNullOrWhiteSpace(displayName) && displayName.Trim() != mod.DisplayName)
-            _mods.Update(mod with { DisplayName = displayName.Trim() });
+        // A form's display name is its entry in the mod's forms list (V3).
+        if (string.IsNullOrWhiteSpace(displayName)) return;
+        if (owner.Form is { } form)
+        {
+            if (displayName.Trim() != form.DisplayName) _mods.UpdateForm(owner.Mod.ModId, form with { DisplayName = displayName.Trim() });
+        }
+        else if (displayName.Trim() != owner.Mod.DisplayName)
+            _mods.Update(owner.Mod with { DisplayName = displayName.Trim() });
     }
 
     public PassiveSkillSet? GetSet(long modId)
@@ -510,8 +526,24 @@ public sealed partial class PatchDb
                 throw new PatchDbException($"ID {id} already exists in the game DB's {t}; refusing to overwrite it.");
     }
 
-    private ModInfo RequireMod(long modId) =>
-        _mods.Find(modId) ?? throw new PatchDbException($"Mod {modId} wasn't created in the app, so it can't be changed.");
+    /// <summary>
+    /// The mod or form whose rows are changed: <paramref name="id"/> must be one of the app's mods or one of their
+    /// forms (V3: a form's tabs work exactly like a mod's, with the form ID). Otherwise refuses.
+    /// </summary>
+    private ModOwner RequireMod(long id) =>
+        _mods.FindOwner(id) ?? throw new PatchDbException($"Mod {id} wasn't created in the app, so it can't be changed.");
+
+    /// <summary>Like <see cref="RequireMod"/>, but only a mod itself, never a form (the leader skill, deleting a mod).</summary>
+    private ModInfo RequireBaseMod(long modId)
+    {
+        var owner = RequireMod(modId);
+        if (owner.Form is { } f)
+            throw new PatchDbException($"{modId} is form \"{f.DisplayName}\" of mod {owner.Mod.ModId}: use the mod ({owner.Mod.ModId}) for this.");
+        return owner.Mod;
+    }
+
+    /// <summary>True when the ID is one of the app's mods or one of their forms.</summary>
+    private bool IsAppModId(long id) => _mods.FindOwner(id) != null;
 
     /// <summary>The passive's mod, if it belongs to one of the app's mods. Otherwise refuses.</summary>
     private long RequireOwnPassive(long passiveId)
@@ -520,7 +552,7 @@ public sealed partial class PatchDb
         if (relation == null || GetPassive(passiveId) == null)
             throw new PatchDbException($"Passive {passiveId} wasn't found.");
         var modId = relation.PassiveSkillSetId;
-        if (_mods.Find(modId) == null || !IdAllocator.BelongsTo(passiveId, modId))
+        if (!IsAppModId(modId) || !IdAllocator.BelongsTo(passiveId, modId))
             throw new PatchDbException($"Passive {passiveId} isn't part of a mod created in the app, so it can't be changed.");
         return modId;
     }

@@ -364,7 +364,7 @@ public sealed partial class PatchDb
     {
         var row = GetActiveEffect(id) ?? throw new PatchDbException($"Active skill effect {id} wasn't found.");
         var modId = row.ActiveSkillSetId;
-        if (_mods.Find(modId) == null || !IdAllocator.BelongsTo(id, modId))
+        if (!IsAppModId(modId) || !IdAllocator.BelongsTo(id, modId))
             throw new PatchDbException($"Active skill effect {id} isn't part of a mod created in the app, so it can't be changed.");
         return modId;
     }

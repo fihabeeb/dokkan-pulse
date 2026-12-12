@@ -9,6 +9,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -25,7 +26,11 @@
                     <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
                     <Button Content="Delete mod…" Command="{Binding DeleteModCommand}" Style="{StaticResource DangerButton}"
                             HorizontalAlignment="Left" Margin="{StaticResource Above8}"
-                            ToolTip="Delete the whole mod: every row it owns in the patches DB and its entry in the app (asks first; a backup is made)" />
+                            ToolTip="Delete the whole mod: every row it owns in the patches DB and its entry in the app (asks first; a backup is made)"
+                            ToolTipService.ShowOnDisabled="True" />
+                    <TextBlock Text="{Binding DeleteModNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="200"
+                               HorizontalAlignment="Left" Margin="{StaticResource Above4}"
+                               Visibility="{Binding DeleteModNote, Converter={StaticResource EmptyToCollapsed}}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="{StaticResource Right16}">
                     <TextBlock Text="Passive name (every row's name)" Style="{StaticResource FieldHeading}" />
@@ -35,7 +40,7 @@
                 </StackPanel>
                 <DockPanel Grid.Column="2">
                     <DockPanel DockPanel.Dock="Top" Margin="{StaticResource Below4}">
-                        <Button DockPanel.Dock="Right" Content="Save mod details" Command="{Binding SaveModDetailsCommand}"
+                        <Button DockPanel.Dock="Right" Content="{Binding SaveDetailsLabel}" Command="{Binding SaveModDetailsCommand}"
                                 IsEnabled="{Binding ModDetailsDirty}" Margin="{StaticResource Left8}" />
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="In-game description (itemized_description)" Style="{StaticResource SubHeading}" VerticalAlignment="Bottom" />
@@ -49,8 +54,99 @@
             </Grid>
         </Border>
 
+        <!-- ============ Forms (V3.1): Base · Form 1 · Form 2 … and + Add form… ============ -->
+        <StackPanel Grid.Row="1" Margin="{StaticResource Below8}">
+            <DockPanel>
+                <TextBlock Text="Form" Style="{StaticResource FieldHeading}" VerticalAlignment="Center" Margin="{StaticResource Right8}" />
+                <Button DockPanel.Dock="Right" Content="+  Add form…" Command="{Binding StartAddFormCommand}" HorizontalAlignment="Right"
+                        ToolTip="Add a form this mod transforms into (its own form mod ID starting with 4; its cards start from the transforming form's)" />
+                <ItemsControl ItemsSource="{Binding FormChoices}" AutomationProperties.Name="Forms" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="{StaticResource Right8}">
+                                <!-- the form shown: highlighted; the others switch to it -->
+                                <Button Content="{Binding Label}" Style="{StaticResource PrimaryButton}" Margin="0" IsHitTestVisible="False" Focusable="False"
+                                        Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}" />
+                                <Button Content="{Binding Label}" Margin="0"
+                                        Command="{Binding DataContext.ShowFormCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"
+                                        Visibility="{Binding IsCurrent, Converter={StaticResource InverseBoolToVisibility}}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+
+            <!-- + Add form… panel -->
+            <Border Style="{StaticResource Card}" Padding="{StaticResource PadCard}" Margin="{StaticResource Above8}"
+                    DataContext="{Binding NewForm}" Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
+                <StackPanel>
+                    <TextBlock Text="Add form" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Below8}"
+                               Text="The form starts from the form it transforms from: its two cards are copied with the form's IDs (form ID × 10 and +1), using the form's own passive set and the base mod's leader skill. The form gets its own empty passive set, and the default 12-Ki SA is started on its Super Attacks tab." />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="260" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Form ID (6 digits, starts with 4)" Style="{StaticResource FieldHeading}" />
+                            <TextBox Text="{Binding FormIdText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}"
+                                     AutomationProperties.Name="Form ID" />
+                            <TextBlock Text="{Binding CheckMessage}" TextWrapping="Wrap" Margin="{StaticResource Above4}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ErrorText}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IdIsOk}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Button Command="{Binding UseSuggestedCommand}" HorizontalAlignment="Left" Margin="{StaticResource Above4}"
+                                    Visibility="{Binding SuggestedId, Converter={StaticResource NullToCollapsed}}">
+                                <TextBlock Text="{Binding SuggestedId, StringFormat='Use {0} instead'}" />
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Display name in the app" Style="{StaticResource FieldHeading}" />
+                            <TextBox Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" Margin="{StaticResource Below8}"
+                                     AutomationProperties.Name="Form display name" />
+                            <TextBlock Text="Transforms from" Style="{StaticResource FieldHeading}" />
+                            <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding TransformsFromList}" SelectedId="{Binding TransformsFromId}"
+                                          AutomationProperties.Name="Transforms from" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Passive name (the form's own passive set)" Style="{StaticResource FieldHeading}" />
+                            <TextBox Text="{Binding PassiveName, UpdateSourceTrigger=PropertyChanged}" Margin="{StaticResource Below8}"
+                                     AutomationProperties.Name="Form passive name" />
+                            <TextBlock Text="In-game description (itemized_description)" Style="{StaticResource FieldHeading}" />
+                            <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Height="56" AcceptsReturn="True"
+                                     TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                                     AutomationProperties.Name="Form passive description" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" TextWrapping="Wrap" Margin="{StaticResource Above8}"
+                               Visibility="{Binding Error, Converter={StaticResource EmptyToCollapsed}}" />
+                    <StackPanel Orientation="Horizontal" Margin="{StaticResource Above8}">
+                        <Button Content="Create form" Command="{Binding CreateCommand}" Style="{StaticResource PrimaryButton}" />
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
         <!-- ============ Tabs: one per part of the character ============ -->
-        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTab}" AutomationProperties.Name="Mod parts">
+        <TabControl Grid.Row="2" SelectedIndex="{Binding SelectedTab}" AutomationProperties.Name="Mod parts">
             <TabItem Header="Card" AutomationProperties.Name="Card tab">
                 <views:CardEditorView DataContext="{Binding Card}" Margin="{StaticResource Above8}" />
             </TabItem>
@@ -58,7 +154,14 @@
                 <views:CategoriesEditorView DataContext="{Binding Categories}" Margin="{StaticResource Above8}" />
             </TabItem>
             <TabItem Header="Leader Skill" AutomationProperties.Name="Leader Skill tab">
-                <views:LeaderSkillEditorView DataContext="{Binding Leader}" Margin="{StaticResource Above8}" />
+                <DockPanel>
+                    <!-- V3: the leader skill is the base mod's, shared by every form -->
+                    <Border DockPanel.Dock="Top" Style="{StaticResource NoteCard}" Margin="{StaticResource Above8}"
+                            Visibility="{Binding LeaderSharedNote, Converter={StaticResource EmptyToCollapsed}}">
+                        <TextBlock Text="{Binding LeaderSharedNote}" TextWrapping="Wrap" />
+                    </Border>
+                    <views:LeaderSkillEditorView DataContext="{Binding Leader}" Margin="{StaticResource Above8}" />
+                </DockPanel>
             </TabItem>
             <TabItem Header="Super Attacks" AutomationProperties.Name="Super Attacks tab">
                 <views:SuperAttacksEditorView DataContext="{Binding SuperAttacks}" Margin="{StaticResource Above8}" />

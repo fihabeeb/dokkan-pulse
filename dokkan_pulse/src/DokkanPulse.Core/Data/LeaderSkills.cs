@@ -143,7 +143,7 @@ public sealed partial class PatchDb
     /// <summary>Makes the leader_skill_sets row (id = mod ID). Refuses if that ID exists in either DB.</summary>
     public LeaderSkillSet CreateLeaderSkillSet(long modId, string name, string description)
     {
-        RequireMod(modId);
+        RequireBaseMod(modId);
         name = RequireLeaderName(name);
         if (_game.IdsIn("leader_skill_sets").Contains(modId))
             throw new PatchDbException($"leader_skill_sets {modId} already exists in the game DB; refusing to overwrite it.");
@@ -160,7 +160,7 @@ public sealed partial class PatchDb
     /// <summary>Changes the set's name / description. False (nothing written) if they're unchanged.</summary>
     public bool UpdateLeaderSkillSet(long modId, string name, string description)
     {
-        RequireMod(modId);
+        RequireBaseMod(modId);
         name = RequireLeaderName(name);
         var current = GetLeaderSkillSet(modId) ?? throw new PatchDbException($"Mod {modId} has no leader skill yet.");
         var desc = NormalizeDescription(description) ?? "";
@@ -176,7 +176,7 @@ public sealed partial class PatchDb
     /// <summary>Deletes the set and all its rows, plus the mod's own conditions no longer used anywhere.</summary>
     public void DeleteLeaderSkillSet(long modId)
     {
-        RequireMod(modId);
+        RequireBaseMod(modId);
         if (GetLeaderSkillSet(modId) == null) throw new PatchDbException($"Mod {modId} has no leader skill.");
         Save(conn =>
         {
@@ -192,7 +192,7 @@ public sealed partial class PatchDb
     /// <summary>Adds a leader row with the next free ID, and any new conditions, in one save.</summary>
     public LeaderSkillRow AddLeaderSkill(long modId, LeaderSkillInput input, IReadOnlyList<CausalityInput>? newConditions = null)
     {
-        RequireMod(modId);
+        RequireBaseMod(modId);
         if (GetLeaderSkillSet(modId) == null) throw new PatchDbException("Create the leader skill first.");
         newConditions ??= [];
         ValidateLeader(input, newConditions);

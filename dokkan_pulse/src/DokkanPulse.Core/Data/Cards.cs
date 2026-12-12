@@ -295,6 +295,9 @@ public sealed partial class PatchDb
         if (CardIdProblem(modId) is { } problem) throw new PatchDbException(problem);
 
         var (c0, c1) = CardDefaults.Create(modId, rarity, element, characterId, cardUniqueInfoId, name, _clock.Timestamp());
+        // A form's cards use the base mod's leader skill (V3).
+        c0 = c0.With(("leader_skill_set_id", LeaderSetIdFor(modId)));
+        c1 = c1.With(("leader_skill_set_id", LeaderSetIdFor(modId)));
         Save(conn =>
         {
             InsertCard(conn, c0);
@@ -305,7 +308,7 @@ public sealed partial class PatchDb
 
     /// <summary>
     /// Writes both cards in one save (backup first, one transaction). The app's own columns are kept
-    /// (id, passive/leader skill set = mod ID, optimal_awakening_grow_type NULL, created_at) and
+    /// (id, passive skill set = mod / form ID, leader skill set = the base mod ID, optimal_awakening_grow_type NULL, created_at) and
     /// updated_at becomes now. Returns false, writing nothing, when nothing changed.
     /// </summary>
     public bool UpdateCards(long modId, CardRow newBase, CardRow newAwakened)
@@ -319,7 +322,7 @@ public sealed partial class PatchDb
             var row = input.With(
                 ("id", IdAllocator.CardId(modId, awakened)),
                 ("passive_skill_set_id", modId),
-                ("leader_skill_set_id", modId),
+                ("leader_skill_set_id", LeaderSetIdFor(modId)),
                 ("optimal_awakening_grow_type", null),
                 ("created_at", old.Text("created_at")),
                 ("updated_at", old.Text("updated_at")));

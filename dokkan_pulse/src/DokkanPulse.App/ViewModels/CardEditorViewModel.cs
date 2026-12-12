@@ -127,8 +127,8 @@ public sealed partial class CardEditorViewModel : ObservableObject
 
     /// <summary>Shows or hides the "leader skill not made yet" note (after the Leader Skill tab creates or removes it).</summary>
     public void RefreshLeaderSkillNote() =>
-        LeaderSkillNote = Db.HasLeaderSkillSet(ModId) ? ""
-            : $"Leader skill not made yet – comes in the Leader Skill tab. The cards already point to leader_skill_set_id {ModId}.";
+        LeaderSkillNote = Db.HasLeaderSkillSet(Db.LeaderSetIdFor(ModId)) ? ""
+            : $"Leader skill not made yet – comes in the Leader Skill tab. The cards already point to leader_skill_set_id {Db.LeaderSetIdFor(ModId)}.";
 
     public void Load()
     {

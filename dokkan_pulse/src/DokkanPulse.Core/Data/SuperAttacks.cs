@@ -381,7 +381,7 @@ public sealed partial class PatchDb
 
     /// <summary>The app mod a special_sets ID belongs to (by its ID scheme), or null.</summary>
     private long? ModOfSet(long setId) =>
-        IdAllocator.BlockedModId(IdScheme.Prefix, setId) is { } m && _mods.Find(m) != null && IdAllocator.BelongsTo(setId, m) ? m : null;
+        IdAllocator.BlockedModId(IdScheme.Prefix, setId) is { } m && IsAppModId(m) && IdAllocator.BelongsTo(setId, m) ? m : null;
 
     private long RequireOwnSet(long setId)
     {

@@ -38,7 +38,8 @@ Settings also has:
 
 ## Mods
 
-The start screen lists your mods. Type in the search box to filter by name or mod ID.
+The start screen lists your mods. Type in the search box to filter by name or mod ID; a form's ID finds
+its mod. A mod with forms shows how many it has (hover for their IDs).
 
 - **+ New mod…** creates a mod. The app suggests the next free 6-digit mod ID. Give it a passive name
   (every row uses it), a display name for the app, and the in-game description. Then choose how to start:
@@ -55,7 +56,39 @@ The start screen lists your mods. Type in the search box to filter by name or mo
   active skill (and card row), its own ultimate special, its passive set (rows and relations), its own
   conditions, and its entry in the app's list. It's one save with a backup first. Rows that aren't the
   mod's, and the game's built-in conditions, are never touched. An own condition or ultimate special that
-  something outside the mod still uses is kept, and the question says so.
+  something outside the mod still uses is kept, and the question says so. For a mod with forms it's
+  switched off for now (deleting forms comes next, in V3.4).
+
+## Forms
+
+A mod can have **forms**: the characters it transforms into (e.g. 149966 Gogeta → 449966 SSB Gogeta). Each
+form is a full second character with its own **form ID** – 6 digits starting with **4** – and all its rows
+use that ID exactly like a mod's (cards `<form>0` / `<form>1`, passive set `<form>`, prefix IDs …).
+
+- The bar above the tabs switches between **Base** and **Form 1**, **Form 2** … (name and ID). The tab you
+  were on stays open. If anything on the screen isn't saved, it asks first, as when leaving the mod.
+- With a form selected, **Card, Categories, Super Attacks, Active Skill** and **Passive** show and change
+  only that form's rows. The header (passive name, display name, description) is the form's own passive
+  set and its name in the app (**Save form details**).
+- **Leader Skill** is always the base mod's: every form's cards use the base's `leader_skill_set_id`, so
+  it's shared by all forms (the tab says so).
+- **+ Add form…** asks for:
+  - the **form ID**: suggested and checked as you type. Form 1 is the mod ID with its first digit changed to
+    4 (149966 → 449966; +10,000 if the mod ID already starts with 4); each later form is the previous form
+    +10,000 (449966 → 459966). IDs that aren't free are skipped. It's checked like a new mod ID in both
+    DBs, and also against `battle_params`, `card_unique_infos` and `card_unique_info_set_relations`, and
+    against your other mods and forms;
+  - a **display name** for the app;
+  - **Transforms from** – the base or another form (default: the one shown). Saved now, used by the
+    transformation in a later version;
+  - the form's **passive name** and **description** (filled in from the transforming form; change them as
+    needed).
+
+  **Create form** copies the transforming form's two cards into the form's card IDs (same stats, links,
+  identity …, with the form's passive set and the base's leader skill), makes the form's own empty passive
+  set, all in one save with a backup first, and opens the form on its Card tab. Its Super Attacks tab
+  starts the default 12-Ki SA ready to fill in, as for a mod made from scratch. The base is never changed.
+- The transformation itself (the active skill that transforms) and deleting forms come in later versions.
 
 ## The editor's tabs
 

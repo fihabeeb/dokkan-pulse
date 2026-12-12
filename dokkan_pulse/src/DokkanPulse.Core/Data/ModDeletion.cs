@@ -42,7 +42,7 @@ public sealed partial class PatchDb
     /// <summary>The rows "Delete mod" would remove (nothing is changed).</summary>
     public ModOwnedRows GetOwnedRows(long modId)
     {
-        RequireMod(modId);
+        RequireDeletableMod(modId);
         using var conn = Sql.Open(Path, readOnly: true);
         return OwnedRows(conn, modId);
     }
@@ -53,7 +53,7 @@ public sealed partial class PatchDb
     /// </summary>
     public ModOwnedRows DeleteMod(long modId)
     {
-        RequireMod(modId);
+        RequireDeletableMod(modId);
         ModOwnedRows owned = null!;
         Save(conn =>
         {
@@ -73,6 +73,17 @@ public sealed partial class PatchDb
                 $"Restore the backup {LastBackupPath} to undo, or remove the mod from mods.json by hand.");
         }
         return owned;
+    }
+
+    /// <summary>
+    /// A mod without forms. Deleting a form, or a mod with its forms, comes in V3.4; until then both are refused,
+    /// so a form's rows are never left without their mod (or the reverse).
+    /// </summary>
+    private void RequireDeletableMod(long modId)
+    {
+        var mod = RequireBaseMod(modId);
+        if (mod.HasForms)
+            throw new PatchDbException($"Mod {modId} has forms. Deleting a mod with forms (or a form) comes in the next version (V3.4); nothing was changed.");
     }
 
     private ModOwnedRows OwnedRows(SqliteConnection conn, long modId)

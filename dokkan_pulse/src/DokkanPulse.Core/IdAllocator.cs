@@ -123,7 +123,27 @@ public static class IdAllocator
         ["active_skill_sets"] = IdScheme.ModId,
         ["active_skills"] = IdScheme.Prefix,
         ["card_active_skills"] = IdScheme.Prefix,
+        // V3: a form's (or mod's) own rows in these tables must not overwrite anything either
+        ["battle_params"] = IdScheme.Prefix,
+        ["card_unique_infos"] = IdScheme.ModId,
+        ["card_unique_info_set_relations"] = IdScheme.Prefix,
     };
+
+    /// <summary>
+    /// Columns other than <c>id</c> that hold a mod's ID (V3): <c>battle_params.param_no</c> = the transforming
+    /// form's mod ID. Checked like the tables in <see cref="Schemes"/>.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Table, string Column, IdScheme Scheme)> OtherIdColumns =
+    [
+        ("battle_params", "param_no", IdScheme.ModId),
+    ];
+
+    /// <summary>The label of a checked column in clash messages: the table, or "table.column" when it isn't the id.</summary>
+    public static string ColumnLabel(string table, string column) => column == "id" ? table : $"{table}.{column}";
+
+    /// <summary>Every (table, column, scheme) a new mod or form ID is checked against: the ids of <see cref="Schemes"/>, then <see cref="OtherIdColumns"/>.</summary>
+    public static IEnumerable<(string Table, string Column, IdScheme Scheme)> CheckedColumns =>
+        Schemes.Select(kv => (kv.Key, "id", kv.Value)).Concat(OtherIdColumns);
 
     /// <summary>The V2 character tables, in the order they're checked.</summary>
     public static readonly IReadOnlyList<string> V2Tables =
@@ -159,6 +179,52 @@ public static class IdAllocator
 
     /// <summary>True if mod <paramref name="modId"/>'s rows in a table using <paramref name="scheme"/> would include <paramref name="id"/>.</summary>
     public static bool Clashes(IdScheme scheme, long id, long modId) => BlockedModId(scheme, id) == modId;
+
+    // =====================================================================
+    // V3: form IDs
+    // =====================================================================
+
+    public const long MinFormId = 400_000;
+    public const long MaxFormId = 499_999;
+    public const long FormStep = 10_000;
+
+    /// <summary>A form mod ID: 6 digits starting with 4.</summary>
+    public static bool IsValidFormId(long id) => id is >= MinFormId and <= MaxFormId;
+
+    /// <summary>Parses typed form ID text: a valid 6-digit mod ID that starts with 4. Returns an error message, or null.</summary>
+    public static string? ValidateFormId(string? text, out long formId)
+    {
+        if (ValidateNewModId(text, out formId) is { } error) return error.Replace("mod ID", "form ID");
+        if (!IsValidFormId(formId)) return "A form ID must start with 4 (form cards start with 4).";
+        return null;
+    }
+
+    /// <summary>
+    /// Where form ID suggestions start: after the last form, +10,000 (449966 → 459966); for Form 1 the mod ID
+    /// with its first digit changed to 4 (149966 → 449966), or +10,000 when the mod ID already starts with 4.
+    /// </summary>
+    public static long FirstFormSuggestion(long modId, long? lastFormId)
+    {
+        if (lastFormId is { } last) return last + FormStep;
+        return IsValidFormId(modId) ? modId + FormStep : MinFormId + modId % 100_000;
+    }
+
+    /// <summary>
+    /// Form IDs to try, in order: <paramref name="start"/>, +10,000 … while they still start with 4, then the same
+    /// last four digits from 40xxxx up to just before <paramref name="start"/>, then every other 4xxxxx ID upward.
+    /// </summary>
+    public static IEnumerable<long> FormCandidates(long start)
+    {
+        var seen = new HashSet<long>();
+        var tail = ((start % FormStep) + FormStep) % FormStep;
+        for (var id = start; id <= MaxFormId; id += FormStep)
+            if (IsValidFormId(id) && seen.Add(id)) yield return id;
+        for (var id = MinFormId + tail; id <= MaxFormId && id < start; id += FormStep)
+            if (seen.Add(id)) yield return id;
+        var from = IsValidFormId(start) ? start : MinFormId;
+        for (var id = from; id <= MaxFormId; id++) if (seen.Add(id)) yield return id;
+        for (var id = MinFormId; id < from; id++) if (seen.Add(id)) yield return id;
+    }
 }
 
 /// <summary>How a table numbers a mod's rows (see <see cref="IdAllocator.Schemes"/>).</summary>

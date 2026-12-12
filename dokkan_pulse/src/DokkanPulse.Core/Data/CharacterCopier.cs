@@ -159,7 +159,7 @@ public sealed partial class PatchDb
     {
         if (IdAllocator.ValidateNewModId(modId.ToString(CultureInfo.InvariantCulture), out _) is { } formatError)
             throw new PatchDbException(formatError);
-        if (_mods.Find(modId) != null) throw new PatchDbException($"{modId} is already one of your mods.");
+        if (_mods.FindOwner(modId) is { } owner) throw new PatchDbException(TakenText(owner));
         passiveName = RequireName(passiveName);
 
         var now = _clock.Timestamp();

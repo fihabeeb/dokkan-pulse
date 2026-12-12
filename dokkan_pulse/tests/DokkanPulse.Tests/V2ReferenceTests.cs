@@ -147,14 +147,19 @@ public sealed class V2ReferenceTests(GameDbFixture game) : IDisposable
     }
 
     [Fact]
-    public void Every_v1_and_v2_table_has_a_scheme()
+    public void Every_v1_v2_and_v3_table_has_a_scheme()
     {
         Assert.Equal(IdScheme.Card, IdAllocator.Schemes["cards"]);
         Assert.Equal(IdScheme.ModId, IdAllocator.Schemes["leader_skill_sets"]);
         Assert.Equal(IdScheme.ModId, IdAllocator.Schemes["active_skill_sets"]);
         foreach (var t in new[] { "card_card_categories", "card_specials", "special_sets", "specials", "leader_skills", "active_skills", "card_active_skills" })
             Assert.Equal(IdScheme.Prefix, IdAllocator.Schemes[t]);
-        Assert.Equal(14, IdAllocator.Schemes.Count);
+        // V3: also checked for new mod and form IDs
+        Assert.Equal(IdScheme.Prefix, IdAllocator.Schemes["battle_params"]);
+        Assert.Equal(IdScheme.ModId, IdAllocator.Schemes["card_unique_infos"]);
+        Assert.Equal(IdScheme.Prefix, IdAllocator.Schemes["card_unique_info_set_relations"]);
+        Assert.Equal([("battle_params", "param_no", IdScheme.ModId)], IdAllocator.OtherIdColumns);
+        Assert.Equal(17, IdAllocator.Schemes.Count);
     }
 
     // ------------------------------------------------------------------ mod ID check

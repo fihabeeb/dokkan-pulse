@@ -15,6 +15,7 @@ public sealed class GameReference
     private readonly Dictionary<long, SkillCausality> _causalities;
     private readonly Dictionary<string, IReadOnlyList<long>> _ids = [];
     private readonly Dictionary<string, IReadOnlyList<long>> _v2Ids = [];
+    private readonly Dictionary<string, IReadOnlyList<long>> _columnValues = [];
     private readonly Dictionary<LookupKind, LookupList> _lookups = [];
     private readonly Lock _lock = new();
     private readonly Lazy<IReadOnlyDictionary<long, IReadOnlyList<(string Table, long Id)>>> _byBlockedModId;
@@ -46,12 +47,25 @@ public sealed class GameReference
     public IReadOnlyList<long> IdsIn(string table)
     {
         if (_ids.TryGetValue(table, out var ids)) return ids;
-        if (!IdAllocator.V2Tables.Contains(table)) throw new ArgumentException($"Not a V1 or V2 table: {table}", nameof(table));
+        if (!IdAllocator.Schemes.ContainsKey(table)) throw new ArgumentException($"Not a table with mod IDs: {table}", nameof(table));
         lock (_lock)
         {
             if (_v2Ids.TryGetValue(table, out ids)) return ids;
             using var conn = Sql.Open(Path, readOnly: true);
             return _v2Ids[table] = Sql.IdsIfExists(conn, table);
+        }
+    }
+
+    /// <summary>The distinct values of a column that holds mod IDs (e.g. battle_params.param_no), loaded on first use.</summary>
+    public IReadOnlyList<long> ValuesIn(string table, string column)
+    {
+        if (column == "id") return IdsIn(table);
+        lock (_lock)
+        {
+            var key = IdAllocator.ColumnLabel(table, column);
+            if (_columnValues.TryGetValue(key, out var values)) return values;
+            using var conn = Sql.Open(Path, readOnly: true);
+            return _columnValues[key] = Sql.ValuesIfExists(conn, table, column);
         }
     }
 
@@ -97,12 +111,12 @@ public sealed class GameReference
     private IReadOnlyDictionary<long, IReadOnlyList<(string Table, long Id)>> IndexByBlockedModId()
     {
         var index = new Dictionary<long, List<(string, long)>>();
-        foreach (var (table, scheme) in IdAllocator.Schemes)
-        foreach (var id in IdsIn(table))
+        foreach (var (table, column, scheme) in IdAllocator.CheckedColumns)
+        foreach (var id in ValuesIn(table, column))
         {
             if (IdAllocator.BlockedModId(scheme, id) is not { } modId) continue;
             if (!index.TryGetValue(modId, out var rows)) index[modId] = rows = [];
-            rows.Add((table, id));
+            rows.Add((IdAllocator.ColumnLabel(table, column), id));
         }
         return index.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<(string, long)>)kv.Value);
     }

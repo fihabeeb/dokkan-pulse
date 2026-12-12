@@ -63,6 +63,13 @@ internal static class Sql
     public static List<long> IdsIfExists(SqliteConnection conn, string table) =>
         TableExists(conn, table) ? Ids(conn, table) : [];
 
+    /// <summary>The distinct whole numbers in a column (e.g. battle_params.param_no), or none when the table doesn't exist.</summary>
+    public static List<long> ValuesIfExists(SqliteConnection conn, string table, string column) =>
+        column == "id" ? IdsIfExists(conn, table)
+        : TableExists(conn, table)
+            ? Query(conn, $"SELECT DISTINCT \"{column}\" FROM \"{table}\" WHERE typeof(\"{column}\") = 'integer'", r => r.GetInt64(0))
+            : [];
+
     public static SqliteCommand Command(SqliteConnection conn, string sql, params (string Name, object? Value)[] args)
     {
         var cmd = conn.CreateCommand();

@@ -8,9 +8,16 @@ using DokkanPulse.Core.Data;
 
 namespace DokkanPulse.App.ViewModels;
 
-public sealed record ModRow(long ModId, string DisplayName, string PassiveName, int PassiveCount, string CreatedAt, bool IsInDb)
+public sealed record ModRow(long ModId, string DisplayName, string PassiveName, int PassiveCount, string CreatedAt, bool IsInDb,
+    IReadOnlyList<long>? FormIds = null)
 {
     public string Status => IsInDb ? "" : "not in this patches DB";
+
+    /// <summary>"1 form" / "2 forms" (V3), or "" when the mod has none.</summary>
+    public string FormsText => FormIds is not { Count: > 0 } ids ? "" : ids.Count == 1 ? "1 form" : $"{ids.Count} forms";
+
+    /// <summary>"Form IDs: 449966, 459966" for the tooltip, or null.</summary>
+    public string? FormIdsText => FormIds is { Count: > 0 } ids ? $"Form IDs: {string.Join(", ", ids)}" : null;
 
     /// <summary>Main text of the row: the display name, or the passive name / mod ID when it's blank.</summary>
     public string Title => !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName
@@ -77,7 +84,7 @@ public sealed partial class ModsListViewModel : ObservableObject
                 {
                     var set = db.GetSet(m.ModId);
                     _all.Add(new ModRow(m.ModId, m.DisplayName, set?.Name ?? "", set == null ? 0 : db.GetPassives(m.ModId).Count,
-                        m.CreatedAt, set != null));
+                        m.CreatedAt, set != null, [.. m.FormList.Select(f => f.FormId)]));
                 }
             }
             catch (PatchDbException ex)
@@ -94,6 +101,7 @@ public sealed partial class ModsListViewModel : ObservableObject
         Mods.Clear();
         foreach (var m in _all.Where(m => q.Length == 0
                      || m.ModId.ToString().Contains(q, StringComparison.Ordinal)
+                     || (m.FormIds ?? []).Any(f => f.ToString().Contains(q, StringComparison.Ordinal))      // a form ID finds its mod
                      || m.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase)
                      || m.PassiveName.Contains(q, StringComparison.OrdinalIgnoreCase)))
             Mods.Add(m);

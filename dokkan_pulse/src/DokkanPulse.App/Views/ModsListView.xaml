@@ -72,7 +72,11 @@
                                 <Border Grid.Column="1" Style="{StaticResource IdBadge}" Margin="{StaticResource Right16}" ToolTip="Mod ID">
                                     <TextBlock Text="{Binding ModId}" FontFamily="{StaticResource MonoFont}" />
                                 </Border>
-                                <TextBlock Grid.Column="2" Text="{Binding PassiveCountText}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding PassiveCountText}" />
+                                    <TextBlock Text="{Binding FormsText}" Style="{StaticResource MutedText}" ToolTip="{Binding FormIdsText}"
+                                               Visibility="{Binding FormsText, Converter={StaticResource EmptyToCollapsed}}" />
+                                </StackPanel>
                                 <TextBlock Grid.Column="3" Style="{StaticResource MutedText}" VerticalAlignment="Center"
                                            Text="{Binding CreatedAt, StringFormat='Created {0}'}" />
                             </Grid>

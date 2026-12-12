@@ -116,7 +116,10 @@ public sealed partial class MainViewModel : ObservableObject
         CurrentPage = new ModsListViewModel(Services, _dialogs, OpenMod, OpenNewMod);
     }
 
-    /// <summary>Opens a mod just created, on the tab its start calls for (Card after a copy or from scratch).</summary>
+    /// <summary>
+    /// Opens a mod (or one of its forms) on a tab: a mod just created (Card after a copy or from scratch), the
+    /// editor's form switcher, or a form just added.
+    /// </summary>
     public void OpenNewMod(NewModResult result)
     {
         OpenMod(result.ModId);
@@ -128,7 +131,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (Services.Db == null) return;
         try
         {
-            CurrentPage = new ModEditorViewModel(Services, _dialogs, modId, ShowModsList);
+            CurrentPage = new ModEditorViewModel(Services, _dialogs, modId, ShowModsList, OpenNewMod);
         }
         catch (Core.Data.PatchDbException ex)
         {

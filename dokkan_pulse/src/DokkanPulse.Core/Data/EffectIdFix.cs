@@ -34,13 +34,13 @@ public sealed partial class PatchDb
     private List<long> ZeroEffectIdRows(SqliteConnection conn)
     {
         var rows = new List<long>();
-        foreach (var mod in _mods.Load())
+        foreach (var modId in _mods.AllIds())          // mods and their forms (V3)
         {
             rows.AddRange(Sql.Query(conn,
                 "SELECT p.id FROM passive_skill_set_relations r JOIN passive_skills p ON p.id = r.passive_skill_id " +
                 "WHERE r.passive_skill_set_id = $m AND CAST(p.passive_skill_effect_id AS TEXT) = '0'",
-                r => Sql.Long(r, 0), ("$m", mod.ModId))
-                .Where(id => IdAllocator.BelongsTo(id, mod.ModId)));
+                r => Sql.Long(r, 0), ("$m", modId))
+                .Where(id => IdAllocator.BelongsTo(id, modId)));
         }
         return [.. rows.Distinct().Order()];
     }

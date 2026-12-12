@@ -36,22 +36,27 @@ public sealed partial class ModEditorViewModel : ObservableObject
     private readonly AppServices _services;
     private readonly IDialogService _dialogs;
     private readonly Action _back;
+    private readonly Action<NewModResult>? _open;
     private readonly ConditionDescriber _describer;
     private string _focused = FieldEfficacy;
 
-    public ModEditorViewModel(AppServices services, IDialogService dialogs, long modId, Action back)
+    /// <param name="modId">A mod, or one of its forms (V3): every tab but Leader Skill then shows that form's rows.</param>
+    /// <param name="open">Opens another form of the mod (or a new one) on a tab: the form switcher and Add form.</param>
+    public ModEditorViewModel(AppServices services, IDialogService dialogs, long modId, Action back, Action<NewModResult>? open = null)
     {
         _services = services;
         _dialogs = dialogs;
         _back = back;
+        _open = open;
         ModId = modId;
         _describer = new ConditionDescriber(services, modId);
         SubTargets = new SubTargetPickList(services.Game?.SubTargetSets);
 
-        var mod = Db.Mods.FirstOrDefault(m => m.ModId == modId)
-                  ?? throw new PatchDbException($"Mod {modId} isn't in the app's list.");
-        var set = Db.GetSet(modId) ?? throw new PatchDbException($"Mod {modId} has no passive_skill_sets row in this patches DB.");
-        DisplayName = mod.DisplayName;
+        var owner = Db.FindOwner(modId) ?? throw new PatchDbException($"Mod {modId} isn't in the app's list.");
+        Owner = owner;
+        var set = Db.GetSet(modId) ?? throw new PatchDbException(
+            owner.IsForm ? $"Form {modId} has no passive_skill_sets row in this patches DB." : $"Mod {modId} has no passive_skill_sets row in this patches DB.");
+        DisplayName = owner.Form?.DisplayName ?? owner.Mod.DisplayName;
         PassiveName = set.Name ?? "";
         Description = (set.ItemizedDescription ?? "").Replace("\r\n", "\n");
         ModDetailsDirty = false;
@@ -61,7 +66,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         UpdateDetails();
         Card = new CardEditorViewModel(services, dialogs, modId);
         Categories = new CategoriesEditorViewModel(services, modId, () => SelectedTab = CardTab);
-        Leader = new LeaderSkillEditorViewModel(services, dialogs, modId);
+        Leader = new LeaderSkillEditorViewModel(services, dialogs, BaseModId);      // shared by all forms (V3)
         SuperAttacks = new SuperAttacksEditorViewModel(services, dialogs, modId, () => SelectedTab = CardTab);
         Active = new ActiveSkillEditorViewModel(services, dialogs, modId, () => SelectedTab = CardTab);
         // Leader skill created or removed: the Card tab's "not made yet" note follows.
@@ -118,8 +123,71 @@ public sealed partial class ModEditorViewModel : ObservableObject
     private PatchDb Db => _services.Db ?? throw new PatchDbException("No patches DB is open.");
     private CodeLibrary Codes => _services.Codes;
 
+    /// <summary>The ID whose rows the tabs show: the mod's, or the selected form's (V3).</summary>
     public long ModId { get; }
-    public string Title => $"Mod {ModId}";
+
+    public string Title => Owner.Form is { } f ? $"Mod {BaseModId} · Form {f.Order} ({ModId})" : $"Mod {ModId}";
+
+    // ------------------------------------------------------------------ forms (V3.1)
+
+    /// <summary>The mod (and the form, when one is shown), as in mods.json.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FormChoices), nameof(Title))]
+    public partial ModOwner Owner { get; private set; }
+
+    /// <summary>The base mod's ID (the mod ID itself when no form is shown).</summary>
+    public long BaseModId => Owner.Mod.ModId;
+
+    public bool IsForm => Owner.IsForm;
+
+    /// <summary>The header's save button: the mod's or the form's passive set and name.</summary>
+    public string SaveDetailsLabel => IsForm ? "Save form details" : "Save mod details";
+    public bool HasForms => Owner.Mod.HasForms;
+
+    /// <summary>The switcher above the tabs: Base · Form 1 · Form 2 … (display name + ID).</summary>
+    public IReadOnlyList<FormChoice> FormChoices =>
+    [
+        new(BaseModId, $"Base – {Owner.Mod.DisplayName} ({BaseModId})", true, !IsForm),
+        .. Owner.Mod.FormList.Select(f => new FormChoice(f.FormId, $"Form {f.Order} – {f.DisplayName} ({f.FormId})", false, f.FormId == ModId)),
+    ];
+
+    /// <summary>"Shared by all forms …" above the Leader Skill tab, when the mod has forms.</summary>
+    public string LeaderSharedNote => !HasForms ? ""
+        : IsForm ? $"Shared by all forms: this is the base mod's leader skill (leader_skill_set_id {BaseModId}). Its cards and every form's cards use it, so a change here changes it for all of them."
+        : $"Shared by all forms: every form's cards use this leader skill too (leader_skill_set_id {BaseModId}).";
+
+    /// <summary>Shows another form of the mod (or the base), on the same tab, after asking about unsaved changes.</summary>
+    [RelayCommand]
+    private void ShowForm(FormChoice? choice)
+    {
+        if (choice == null || choice.Id == ModId || _open == null) return;
+        if (!ConfirmLeave()) return;
+        _open(new NewModResult(choice.Id, SelectedTab));
+    }
+
+    /// <summary>The "+ Add form…" panel, while it's open.</summary>
+    [ObservableProperty] public partial AddFormViewModel? NewForm { get; set; }
+
+    [RelayCommand]
+    private void StartAddForm()
+    {
+        try
+        {
+            NewForm = new AddFormViewModel(Db, BaseModId, ModId, ConfirmLeave, created =>
+            {
+                NewForm = null;
+                var message = $"Created form {created.FormId} \"{created.DisplayName}\": both cards copied from {created.TransformsFrom}, " +
+                              "its own empty passive set, and the default 12-Ki SA started on the Super Attacks tab (fill in its animations and save it).";
+                _open?.Invoke(new NewModResult(created.FormId, CardTab, message, StartDefaultSa: true));
+            }, () => NewForm = null);
+        }
+        catch (PatchDbException ex) { _dialogs.Error(ex.Message); }
+    }
+
+    /// <summary>Delete mod is for mods without forms until V3.4 (deleting forms).</summary>
+    public bool CanDeleteMod => !HasForms;
+
+    public string DeleteModNote => CanDeleteMod ? "" : "Deleting a mod with forms (or a single form) comes in the next version (V3.4).";
 
     /// <summary>For the window title: the saved display name (or passive name) and the mod ID.</summary>
     [ObservableProperty] public partial string WindowName { get; private set; } = "";
@@ -154,9 +222,10 @@ public sealed partial class ModEditorViewModel : ObservableObject
     [RelayCommand]
     private void SaveModDetails()
     {
-        if (Run(() => Db.UpdateMod(ModId, DisplayName, PassiveName, Description), "Mod details saved."))
+        if (Run(() => Db.UpdateMod(ModId, DisplayName, PassiveName, Description), IsForm ? "Form details saved." : "Mod details saved."))
         {
             ModDetailsDirty = false;
+            if (Db.FindOwner(ModId) is { } owner) Owner = owner;      // the switcher shows the new name
             UpdateWindowName();
             LoadRows();
         }
@@ -165,27 +234,34 @@ public sealed partial class ModEditorViewModel : ObservableObject
     [RelayCommand]
     private void Back()
     {
-        if (ModDetailsDirty && !_dialogs.Confirm("The mod's name/description changes aren't saved. Leave anyway?", "Unsaved changes"))
-            return;
-        if (!ConfirmDiscardRowChanges()) return;
+        if (ConfirmLeave()) _back();
+    }
+
+    /// <summary>Asks about every tab's unsaved changes before leaving the mod or switching form. True = go ahead.</summary>
+    public bool ConfirmLeave()
+    {
+        var what = IsForm ? "form" : "mod";
+        if (ModDetailsDirty && !_dialogs.Confirm($"The {what}'s name/description changes aren't saved. Leave anyway?", "Unsaved changes"))
+            return false;
+        if (!ConfirmDiscardRowChanges()) return false;
         if (Card.HasUnsavedChanges && !_dialogs.Confirm("The cards have unsaved changes (Card tab). Leave anyway?", "Unsaved changes"))
-            return;
+            return false;
         if (Categories.HasUnsavedChanges && !_dialogs.Confirm("The categories have unsaved changes (Categories tab). Leave anyway?", "Unsaved changes"))
-            return;
+            return false;
         if (Leader.HasUnsavedChanges && !_dialogs.Confirm("The leader skill has unsaved changes (Leader Skill tab). Leave anyway?", "Unsaved changes"))
-            return;
+            return false;
         if (Active.HasUnsavedChanges && !_dialogs.Confirm("The active skill has unsaved changes (Active Skill tab). Leave anyway?", "Unsaved changes"))
-            return;
+            return false;
         if (SuperAttacks.HasUnsavedChanges && !_dialogs.Confirm("The Super Attacks have unsaved changes (Super Attacks tab). Leave anyway?", "Unsaved changes"))
-            return;
-        _back();
+            return false;
+        return true;
     }
 
     /// <summary>
     /// Deletes the whole mod after asking (naming the mod and what goes): every row it owns in the V1 and V2
     /// tables, in one save with a backup first, and its mods.json entry. Then back to the mods list.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDeleteMod))]
     private void DeleteMod()
     {
         ModOwnedRows owned;
