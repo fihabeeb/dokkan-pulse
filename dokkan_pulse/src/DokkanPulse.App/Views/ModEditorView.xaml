@@ -154,7 +154,11 @@
                                         <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding Targets}" SelectedId="{Binding TargetId}" />
                                     </HeaderedContentControl>
                                     <HeaderedContentControl Style="{StaticResource FormField}" Header="Sub-target set" Tag="sub_target_type_set_id">
-                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding SubTargetText, UpdateSourceTrigger=PropertyChanged}" />
+                                        <StackPanel>
+                                            <c:CodePicker Height="{StaticResource FieldHeight}" List="{Binding SubTargets}" SelectedId="{Binding SubTargetId}"
+                                                          AutomationProperties.Name="Passive sub-target set" />
+                                            <TextBlock Text="{Binding SubTargetText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Above4}" />
+                                        </StackPanel>
                                     </HeaderedContentControl>
                                 </StackPanel>
                             </HeaderedContentControl>
@@ -380,6 +384,7 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Target" Binding="{Binding Target}" Width="1.1*" />
+                    <DataGridTextColumn Header="Sub-target" Binding="{Binding SubTarget}" Width="1.1*" />
                     <DataGridTextColumn Header="Calc" Binding="{Binding Calc}" Width="0.9*" />
                     <DataGridTextColumn Header="Turn" Binding="{Binding Row.Turn}" Width="58" />
                     <DataGridTextColumn Header="Prob" Binding="{Binding Row.Probability}" Width="58" />

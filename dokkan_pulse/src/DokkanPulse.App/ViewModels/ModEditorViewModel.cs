@@ -14,7 +14,7 @@ using DokkanPulse.Core.Templates;
 namespace DokkanPulse.App.ViewModels;
 
 /// <summary>A row in the mod's passive table, with codes turned into names.</summary>
-public sealed record PassiveRowItem(PassiveRow Row, string Timing, string Effect, string Target, string Calc, string Conditions)
+public sealed record PassiveRowItem(PassiveRow Row, string Timing, string Effect, string Target, string SubTarget, string Calc, string Conditions)
 {
     public long Id => Row.Id;
 }
@@ -31,6 +31,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
     public const string FieldTarget = "target_type";
     public const string FieldCalc = "calc_option";
     public const string FieldConditions = "causality_conditions";
+    public const string FieldSubTarget = "sub_target_type_set_id";
 
     private readonly AppServices _services;
     private readonly IDialogService _dialogs;
@@ -45,6 +46,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         _back = back;
         ModId = modId;
         _describer = new ConditionDescriber(services, modId);
+        SubTargets = new SubTargetPickList(services.Game?.SubTargetSets);
 
         var mod = Db.Mods.FirstOrDefault(m => m.ModId == modId)
                   ?? throw new PatchDbException($"Mod {modId} isn't in the app's list.");
@@ -135,6 +137,9 @@ public sealed partial class ModEditorViewModel : ObservableObject
     public CodeList? Targets => Codes.Has(CodeKind.Target) ? Codes.Targets : null;
     public CodeList? CalcOptions => Codes.Has(CodeKind.CalcOption) ? Codes.CalcOptions : null;
 
+    /// <summary>Sub-target sets from the game DB plus "0 – no sub-target" (same list as the Leader / Active tabs).</summary>
+    public SubTargetPickList SubTargets { get; }
+
     // ------------------------------------------------------------------ mod details
 
     [ObservableProperty] public partial string DisplayName { get; set; } = "";
@@ -213,13 +218,13 @@ public sealed partial class ModEditorViewModel : ObservableObject
     // ------------------------------------------------------------------ passive form
 
     /// <summary>The empty form's defaults (2.0.1): timing 1, target 1, calc 2.</summary>
-    public const long DefaultExecTiming = 1, DefaultTarget = 1, DefaultCalcOption = 2;
+    public const long DefaultExecTiming = 1, DefaultTarget = 1, DefaultCalcOption = 2, DefaultSubTarget = 0;
 
     [ObservableProperty] public partial long? ExecTimingId { get; set; } = DefaultExecTiming;
     [ObservableProperty] public partial long? EfficacyId { get; set; }
     [ObservableProperty] public partial long? TargetId { get; set; } = DefaultTarget;
     [ObservableProperty] public partial long? CalcOptionId { get; set; } = DefaultCalcOption;
-    [ObservableProperty] public partial string SubTargetText { get; set; } = "0";
+    [ObservableProperty] public partial long? SubTargetId { get; set; } = DefaultSubTarget;
     [ObservableProperty] public partial string EffectIdText { get; set; } = "";
     [ObservableProperty] public partial string TurnText { get; set; } = "1";
     [ObservableProperty] public partial bool IsOnce { get; set; }
@@ -243,6 +248,15 @@ public sealed partial class ModEditorViewModel : ObservableObject
     partial void OnExecTimingIdChanged(long? value) => FieldChanged(FieldExecTiming);
     partial void OnTargetIdChanged(long? value) => FieldChanged(FieldTarget);
     partial void OnCalcOptionIdChanged(long? value) => FieldChanged(FieldCalc);
+    partial void OnSubTargetIdChanged(long? value)
+    {
+        OnPropertyChanged(nameof(SubTargetText));
+        FieldChanged(FieldSubTarget);
+    }
+
+    /// <summary>The chosen sub-target set's description, e.g. 329 → "Super Heroes" category (caption under the picker).</summary>
+    public string SubTargetText => SubTargetId is long id ? SubTargets.Describe(id) : "";
+
     partial void OnConditionsTextChanged(string value)
     {
         OnPropertyChanged(nameof(ConditionsPreview));
@@ -402,7 +416,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
 
     /// <summary>
     /// True when every word of the query matches the row. A number matches part of the row's ID, or
-    /// its efficacy / timing / target / calc code, or one of its condition IDs. Words match the code
+    /// its efficacy / timing / target / calc code, its sub-target set, or one of its condition IDs. Words match the code
     /// names (any case) or the conditions text.
     /// </summary>
     public static bool RowMatches(PassiveRowItem row, string? query)
@@ -415,11 +429,12 @@ public sealed partial class ModEditorViewModel : ObservableObject
                 var p = row.Row;
                 ok = row.Id.ToString(CultureInfo.InvariantCulture).Contains(word, StringComparison.Ordinal) ||
                      p.EfficacyType == n || p.ExecTimingType == n || p.TargetType == n || p.CalcOption == n ||
+                     p.SubTargetTypeSetId == n ||
                      ConditionIds(row).Contains(n);
             }
             else
             {
-                ok = new[] { row.Effect, row.Timing, row.Target, row.Calc, row.Conditions }
+                ok = new[] { row.Effect, row.Timing, row.Target, row.SubTarget, row.Calc, row.Conditions }
                     .Any(t => t.Contains(word, StringComparison.CurrentCultureIgnoreCase));
             }
             if (!ok) return false;
@@ -483,11 +498,11 @@ public sealed partial class ModEditorViewModel : ObservableObject
     private FormSnapshot? _savedForm;
 
     private sealed record FormSnapshot(
-        long? ExecTiming, long? Efficacy, long? Target, long? Calc, string SubTarget, string EffectId, string Turn,
+        long? ExecTiming, long? Efficacy, long? Target, long? Calc, long? SubTarget, string EffectId, string Turn,
         bool IsOnce, string Probability, string V1, string V2, string V3, string Values, string Conditions, string NewConditions);
 
     private FormSnapshot CurrentForm() => new(
-        ExecTimingId, EfficacyId, TargetId, CalcOptionId, SubTargetText.Trim(), EffectIdText.Trim(), TurnText.Trim(),
+        ExecTimingId, EfficacyId, TargetId, CalcOptionId, SubTargetId, EffectIdText.Trim(), TurnText.Trim(),
         IsOnce, ProbabilityText.Trim(), EffValue1Text.Trim(), EffValue2Text.Trim(), EffValue3Text.Trim(),
         EfficacyValuesText.Trim(), ConditionsText.Trim(), string.Join(";", _newConditions));
 
@@ -514,6 +529,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         }
         return new PassiveRowItem(p, $"{p.ExecTimingType} – {Name(ExecTimings, p.ExecTimingType)}",
             $"{p.EfficacyType} – {Name(Efficacies, p.EfficacyType)}", $"{p.TargetType} – {Name(Targets, p.TargetType)}",
+            $"{p.SubTargetTypeSetId} – {SubTargets.Describe(p.SubTargetTypeSetId)}",
             $"{p.CalcOption} – {Name(CalcOptions, p.CalcOption)}", conditions);
     }
 
@@ -533,7 +549,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         EfficacyId = p.EfficacyType;
         TargetId = p.TargetType;
         CalcOptionId = p.CalcOption;
-        SubTargetText = p.SubTargetTypeSetId.ToString(CultureInfo.InvariantCulture);
+        SubTargetId = p.SubTargetTypeSetId;
         EffectIdText = EffectIdShown(p.PassiveSkillEffectId);
         TurnText = p.Turn.ToString(CultureInfo.InvariantCulture);
         IsOnce = p.IsOnce;
@@ -596,7 +612,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
             EfficacyType = Required(EfficacyId, "efficacy_type"),
             TargetType = Required(TargetId, "target_type"),
             CalcOption = Required(CalcOptionId, "calc_option"),
-            SubTargetTypeSetId = Number(SubTargetText, "sub_target_type_set_id"),
+            SubTargetTypeSetId = Required(SubTargetId, "sub_target_type_set_id (0 = no sub-target)"),
             // 0 / empty = no intro effect = NULL (PassiveInput turns 0 into null)
             PassiveSkillEffectId = string.IsNullOrWhiteSpace(EffectIdText) ? null : Number(EffectIdText, "passive_skill_effect_id"),
             Turn = Number(TurnText, "turn"),
@@ -703,7 +719,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         ExecTimingId = DefaultExecTiming;
         TargetId = DefaultTarget;
         CalcOptionId = DefaultCalcOption;
-        SubTargetText = "0";
+        SubTargetId = DefaultSubTarget;
         EffectIdText = "";
         TurnText = "1";
         IsOnce = false;
@@ -780,7 +796,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
         finally { _fillingForm = false; }
         TargetId = template.TargetType;
         CalcOptionId = template.CalcOption;
-        SubTargetText = template.SubTargetTypeSetId.ToString(CultureInfo.InvariantCulture);
+        SubTargetId = template.SubTargetTypeSetId;
         EffectIdText = EffectIdShown(template.PassiveSkillEffectId);
         TurnText = template.Turn.ToString(CultureInfo.InvariantCulture);
         IsOnce = template.IsOnce;
@@ -856,7 +872,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
                      nameof(EffValue1Label), nameof(EffValue2Label), nameof(EffValue3Label), nameof(EfficacyValuesLabel),
                      nameof(EffValue1Options), nameof(EffValue2Options), nameof(EffValue3Options),
                      nameof(EffValue1Used), nameof(EffValue2Used), nameof(EffValue3Used), nameof(EfficacyValuesUsed),
-                     nameof(ConditionsPreview),
+                     nameof(ConditionsPreview), nameof(SubTargetText),
                  })
             OnPropertyChanged(name);
         LoadRows();
@@ -870,6 +886,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
             FieldExecTiming => CodeDetails("exec_timing_type", ExecTimings, ExecTimingId),
             FieldTarget => CodeDetails("target_type", Targets, TargetId),
             FieldCalc => CodeDetails("calc_option", CalcOptions, CalcOptionId),
+            FieldSubTarget => SubTargetDetails(),
             FieldConditions => ConditionDetails(),
             FieldEfficacy or "eff_value1" or "eff_value2" or "eff_value3" or "efficacy_values" => EfficacyDetails(_focused),
             _ => FieldHelp(_focused),
@@ -925,6 +942,15 @@ public sealed partial class ModEditorViewModel : ObservableObject
         return (e.Display, sections);
     }
 
+    private (string, IReadOnlyList<DetailSection>) SubTargetDetails() =>
+        ("sub_target_type_set_id",
+        [
+            new DetailSection("", "Narrows target_type to allies matching a set from the game DB's sub_target_types: " +
+                                  "target_value_type 1 = a category (shown by name), other types as \"type X = value Y\". 0 = no sub-target. " +
+                                  "Type a number or search by category name."),
+            new DetailSection(SubTargetId is long id ? $"Set {id}" : "Set", SubTargetText, true),
+        ]);
+
     private (string, IReadOnlyList<DetailSection>) ConditionDetails()
     {
         var sections = new List<DetailSection>
@@ -953,7 +979,6 @@ public sealed partial class ModEditorViewModel : ObservableObject
 
     private static (string, IReadOnlyList<DetailSection>) FieldHelp(string field) => field switch
     {
-        "sub_target_type_set_id" => (field, [new DetailSection("", "Narrows target_type (e.g. \"Super Saiyan\" allies). Links to sub_target_type_sets. Typed manually in V1; 0 = none.")]),
         "passive_skill_effect_id" => (field, [new DetailSection("", "For intros; links to passive_skill_effects. Leave blank for NULL.")]),
         "turn" => (field, [new DetailSection("", "How many turns the passive lasts.")]),
         "is_once" => (field, [new DetailSection("", "Ticked = this passive entry activates only once.")]),

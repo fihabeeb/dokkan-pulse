@@ -136,8 +136,15 @@ The form at the top of the Passive tab is one passive row, in four parts:
 Dropdowns can be searched by number or by name. The panel on the right explains the chosen effect and
 what each value means.
 
+**Sub-target set** (`sub_target_type_set_id`) is a dropdown, the same as on the Leader Skill tab: "0 – no
+sub-target" plus the game DB's sets, searchable by number or by name (e.g. "Super Heroes" finds 329). The
+line under it, and the panel on the right, show what the chosen set means. A number that isn't in the game
+DB can still be typed (Enter); it's shown as "not in the game DB's sub_target_types" and saved unchanged.
+The table shows it as `329 – "Super Heroes" category`, and **Search rows** finds a row by the set's number
+or name.
+
 A new form starts with the defaults: **When it triggers** 1, **Who it affects** 1, **How it's
-calculated** 2, chance 100, values 0, `efficacy_values` `{}`, no conditions.
+calculated** 2, sub-target 0, chance 100, values 0, `efficacy_values` `{}`, no conditions.
 
 - **Add as new row** – adds the form as a new passive. The app picks the ID. The form then goes back to
   the defaults for the next row.

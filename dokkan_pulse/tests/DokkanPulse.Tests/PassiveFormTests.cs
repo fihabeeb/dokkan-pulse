@@ -1,4 +1,4 @@
-using DokkanPulse.App.Services;
+﻿using DokkanPulse.App.Services;
 using DokkanPulse.App.ViewModels;
 using DokkanPulse.Core;
 using DokkanPulse.Core.Data;
@@ -50,7 +50,7 @@ public sealed class PassiveFormTests : IDisposable
         Assert.Null(vm.EditingId);
         Assert.Equal((1L, 1L, 2L), (vm.ExecTimingId!.Value, vm.TargetId!.Value, vm.CalcOptionId!.Value));
         Assert.Null(vm.EfficacyId);
-        Assert.Equal(("0", "", "1", false, "100"), (vm.SubTargetText, vm.EffectIdText, vm.TurnText, vm.IsOnce, vm.ProbabilityText));
+        Assert.Equal((0L, "", "1", false, "100"), (vm.SubTargetId!.Value, vm.EffectIdText, vm.TurnText, vm.IsOnce, vm.ProbabilityText));
         Assert.Equal(("0", "0", "0", "{}"), (vm.EffValue1Text, vm.EffValue2Text, vm.EffValue3Text, vm.EfficacyValuesText));
         Assert.Equal("", vm.ConditionsText);
         Assert.Empty(vm.NewConditions);
@@ -63,7 +63,7 @@ public sealed class PassiveFormTests : IDisposable
         vm.EfficacyId = 78;
         vm.TargetId = 2;
         vm.CalcOptionId = 0;
-        vm.SubTargetText = "329";
+        vm.SubTargetId = 329;
         vm.EffectIdText = "5";
         vm.TurnText = "99";
         vm.IsOnce = true;
