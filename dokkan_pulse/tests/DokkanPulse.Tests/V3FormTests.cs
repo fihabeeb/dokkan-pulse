@@ -633,24 +633,6 @@ public sealed class FormTests : IDisposable
     // ------------------------------------------------------------------ safety
 
     [Fact]
-    public void Delete_mod_is_disabled_for_a_mod_with_forms()
-    {
-        var (main, mod) = NewModWithCards();
-        Assert.True(Editor(main).DeleteModCommand.CanExecute(null));
-        var form = AddForm(main);
-        Assert.False(form.DeleteModCommand.CanExecute(null));
-        Assert.Contains("V3.4", form.DeleteModNote);
-        form.ShowFormCommand.Execute(form.FormChoices[0]);
-        Assert.False(Editor(main).DeleteModCommand.CanExecute(null));
-
-        var before = Snapshot();
-        Assert.Throws<PatchDbException>(() => Db.DeleteMod(mod));
-        Assert.Throws<PatchDbException>(() => Db.DeleteMod(form.ModId));
-        Assert.Throws<PatchDbException>(() => Db.GetOwnedRows(mod));
-        Assert.Equal(before, Snapshot());
-    }
-
-    [Fact]
     public void The_mods_list_counts_forms_and_finds_a_mod_by_its_form_id()
     {
         var (main, mod) = NewModWithCards();

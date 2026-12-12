@@ -155,6 +155,7 @@ public sealed partial class ModEditorViewModel : ObservableObject
 
     /// <summary>"Base" or "Form 2": what a form transforms from (V3.3), for the switcher.</summary>
     private string FromLabel(long id) =>
+        id == ModStore.NoTransformsFrom ? "(nothing – not reachable)" :
         id == BaseModId ? "Base" : Owner.Mod.FindForm(id) is { } f ? $"Form {f.Order}" : id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>"Shared by all forms …" above the Leader Skill tab, when the mod has forms.</summary>
@@ -188,10 +189,10 @@ public sealed partial class ModEditorViewModel : ObservableObject
         catch (PatchDbException ex) { _dialogs.Error(ex.Message); }
     }
 
-    /// <summary>Delete mod is for mods without forms until V3.4 (deleting forms).</summary>
-    public bool CanDeleteMod => !HasForms;
+    /// <summary>Delete mod deletes the base and all its forms (V3.4).</summary>
+    public bool CanDeleteMod => true;
 
-    public string DeleteModNote => CanDeleteMod ? "" : "Deleting a mod with forms (or a single form) comes in the next version (V3.4).";
+    public string DeleteModNote => HasForms ? "Deletes the base and all its forms." : "";
 
     /// <summary>For the window title: the saved display name (or passive name) and the mod ID.</summary>
     [ObservableProperty] public partial string WindowName { get; private set; } = "";
@@ -268,24 +269,35 @@ public sealed partial class ModEditorViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanDeleteMod))]
     private void DeleteMod()
     {
-        ModOwnedRows owned;
-        try { owned = Db.GetOwnedRows(ModId); }
+        DeletionPlan plan;
+        try { plan = Db.PlanModDeletion(BaseModId); }
         catch (PatchDbException ex) { _dialogs.Error(ex.Message); return; }
 
-        var name = !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName.Trim() : PassiveName.Trim();
-        var kept = new List<string>();
-        if (owned.KeptConditions.Count > 0)
-            kept.Add($"Kept: condition(s) {string.Join(", ", owned.KeptConditions)}, still used by rows outside this mod.");
-        if (owned.KeptUltimateSpecial)
-            kept.Add($"Kept: ultimate special {ModId}, still used by another active skill.");
-        var message = $"Delete mod {ModId} \"{name}\"?\n\nThis removes {owned.Rows.Count} rows: {owned.Text}, and the mod's entry in the app's list." +
-                      (kept.Count > 0 ? "\n\n" + string.Join("\n", kept) : "") +
-                      "\n\nRows not owned by this mod and built-in conditions aren't touched. A backup is made first.";
+        var mod = plan.Mod;
+        var name = mod.DisplayName;
+        var lines = new List<string>();
+        if (mod.HasForms)
+        {
+            lines.Add($"With its {(mod.FormList.Count == 1 ? "form" : $"{mod.FormList.Count} forms")}:");
+            foreach (var o in plan.ByOwner)
+                lines.Add(o.ModId == mod.ModId
+                    ? $"• Base {o.ModId}: {o.Text}"
+                    : $"• Form {mod.FindForm(o.ModId)!.Order} \"{mod.FindForm(o.ModId)!.DisplayName}\" ({o.ModId}): {o.Text}");
+            var transformations = plan.Ids.Select(Db.GetTransformation).OfType<Transformation>()
+                .Select(t => $"{t.OwnerId} → {(t.TargetId is long target ? target.ToString(System.Globalization.CultureInfo.InvariantCulture) : $"card {t.TargetCardId}")}")
+                .ToList();
+            if (transformations.Count > 0) lines.Add($"Transformations: {string.Join(", ", transformations)}.");
+        }
+        lines.AddRange(KeptLines(plan));
+        var message = $"Delete mod {mod.ModId} \"{name}\"{(mod.HasForms ? " and all its forms" : "")}?\n\n" +
+                      $"This removes {plan.All.Rows.Count} rows{(mod.HasForms ? "" : $": {plan.All.Text}")}, and the mod's entry in the app's list." +
+                      (lines.Count > 0 ? "\n\n" + string.Join("\n", lines) : "") +
+                      "\n\nThe shared leader skill goes with the base. Rows not owned by this mod and built-in conditions aren't touched. A backup is made first.";
         if (!_dialogs.Confirm(message, "Delete mod")) return;
 
         try
         {
-            Db.DeleteMod(ModId);
+            Db.DeleteMod(mod.ModId);
         }
         catch (PatchDbException ex)
         {
@@ -293,6 +305,51 @@ public sealed partial class ModEditorViewModel : ObservableObject
             return;
         }
         _back();
+    }
+
+    /// <summary>"Kept: …" and "⚠ …" lines of a delete question.</summary>
+    private static IEnumerable<string> KeptLines(DeletionPlan plan)
+    {
+        if (plan.All.KeptConditions.Count > 0)
+            yield return $"Kept: condition(s) {string.Join(", ", plan.All.KeptConditions)}, still used by rows that stay.";
+        foreach (var o in plan.ByOwner.Where(o => o.KeptUltimateSpecial))
+            yield return $"Kept: ultimate special {o.ModId}, still used by an active skill that stays.";
+        foreach (var w in plan.OutsideReferences) yield return "⚠ " + w;
+    }
+
+    /// <summary>Delete form… is for a form (not the base).</summary>
+    public bool CanDeleteForm => IsForm;
+
+    /// <summary>
+    /// Deletes the form shown after asking (naming it and listing what goes, the transformations pointing to it and the
+    /// forms that transformed from it, which are kept). One save with a backup first; then the switcher shows the base.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDeleteForm))]
+    private void DeleteForm()
+    {
+        if (!IsForm || Owner.Form is not { } form) return;
+        DeletionPlan plan;
+        try { plan = Db.PlanFormDeletion(ModId); }
+        catch (PatchDbException ex) { _dialogs.Error(ex.Message); return; }
+
+        var lines = new List<string>
+        {
+            $"This removes {plan.All.Rows.Count} rows:",
+            $"• its own: {plan.ByOwner[0].Text}, and its entry in the app's list;",
+        };
+        foreach (var t in plan.PointingTransformations) lines.Add($"• {t};");
+        foreach (var f in plan.KeptForms)
+            lines.Add($"⚠ Form {f.Order} \"{f.DisplayName}\" ({f.FormId}) transforms from it: it's kept, but its \"transforms from\" is cleared, " +
+                      "so it can't be reached until another form transforms into it.");
+        lines.AddRange(KeptLines(plan));
+        var message = $"Delete form {form.Order} \"{form.DisplayName}\" ({form.FormId}) of mod {BaseModId}?\n\n" + string.Join("\n", lines) +
+                      "\n\nThe base, the shared leader skill and the other forms' own rows aren't touched. A backup is made first.";
+        if (!_dialogs.Confirm(message, "Delete form")) return;
+        if (!ConfirmLeave()) return;
+
+        try { Db.DeleteForm(form.FormId); }
+        catch (PatchDbException ex) { _dialogs.Error(ex.Message); return; }
+        _open?.Invoke(new NewModResult(BaseModId, CardTab, $"Deleted form {form.FormId} \"{form.DisplayName}\"."));
     }
 
     // ------------------------------------------------------------------ passive form

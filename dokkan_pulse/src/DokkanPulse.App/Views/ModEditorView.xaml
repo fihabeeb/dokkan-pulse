@@ -60,6 +60,9 @@
                 <TextBlock Text="Form" Style="{StaticResource FieldHeading}" VerticalAlignment="Center" Margin="{StaticResource Right8}" />
                 <Button DockPanel.Dock="Right" Content="+  Add form…" Command="{Binding StartAddFormCommand}" HorizontalAlignment="Right"
                         ToolTip="Add a form this mod transforms into (its own form mod ID starting with 4; its cards start from the transforming form's)" />
+                <Button DockPanel.Dock="Right" Content="Delete form…" Command="{Binding DeleteFormCommand}" Style="{StaticResource DangerButton}"
+                        Margin="{StaticResource Right8}" Visibility="{Binding IsForm, Converter={StaticResource BoolToVisibility}}"
+                        ToolTip="Delete the form shown: its own rows and the transformations that point to it (asks first; a backup is made)" />
                 <ItemsControl ItemsSource="{Binding FormChoices}" AutomationProperties.Name="Forms" Focusable="False">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

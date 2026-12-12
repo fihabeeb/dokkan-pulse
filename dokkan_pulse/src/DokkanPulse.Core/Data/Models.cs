@@ -27,6 +27,7 @@ public sealed record ModInfo(long ModId, string DisplayName, string CreatedAt,
 /// (1 = Form 1 …), and the form it transforms from (the base mod ID or another form's ID; used from V3.3).
 /// <paramref name="IdentityFrom"/> (V3.2): where its own card identity was copied from.
 /// </summary>
+/// <remarks>V3.4: <see cref="ModStore.NoTransformsFrom"/> (0) when the form it transformed from was deleted.</remarks>
 public sealed record FormInfo(long FormId, string DisplayName, int Order, long TransformsFrom, string CreatedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdentityFrom = null);
 

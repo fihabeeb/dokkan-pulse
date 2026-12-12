@@ -1,8 +1,9 @@
-# How to use Dokkan Pulse (V2)
+# How to use Dokkan Pulse (V3)
 
 Dokkan Pulse builds whole characters in your patches database (`mine 2.sqlite`): the cards, categories,
-leader skill, Super Attacks, active skill and passive skills. It reads the game database only to look
-things up and never changes it.
+leader skill, Super Attacks, active skill and passive skills, and since V3 the **forms** a character
+transforms into, with their transformations. It reads the game database only to look things up and never
+changes it.
 
 ## Starting the app
 
@@ -53,13 +54,15 @@ its mod. A mod with forms shows how many it has (hover for their IDs).
     card name); makes both cards and starts the default 12-Ki SA on the Super Attacks tab.
   - **Passive only** – just the mod and its passive set (as in V1).
 - **Open** a mod to edit it. **← Mods** goes back.
-- **Delete mod…** (under the mod ID in the editor) deletes the whole mod. It asks first, naming the mod
-  and listing what goes: its cards, category rows, Super Attacks (effects and card rows), leader skill,
-  active skill (and card row), its own ultimate special, its own card identity (and its set relations),
-  its passive set (rows and relations), its own conditions, and its entry in the app's list. It's one save with a backup first. Rows that aren't the
-  mod's, and the game's built-in conditions, are never touched. An own condition or ultimate special that
-  something outside the mod still uses is kept, and the question says so. For a mod with forms it's
-  switched off for now (deleting forms comes next, in V3.4).
+- **Delete mod…** (under the mod ID in the editor) deletes the whole mod **and all its forms**. It asks
+  first, naming the mod and listing what goes: its cards, category rows, Super Attacks (effects and card
+  rows), leader skill, active skill (and card row), its own ultimate special, its transformation (103 row
+  and its nine `battle_params`), its own card identity (and its set relations), its passive set (rows and
+  relations), its own conditions, and its entry in the app's list. For a mod with forms, the question
+  lists each form with its ID and what it removes, and the transformations. It's one save with a backup
+  first. Rows that aren't the mod's, and the game's built-in conditions, are never touched. An own
+  condition or ultimate special that something outside the mod still uses is kept, and the question says
+  so.
 
 ## Forms
 
@@ -68,7 +71,8 @@ form is a full second character with its own **form ID** – 6 digits starting w
 use that ID exactly like a mod's (cards `<form>0` / `<form>1`, passive set `<form>`, prefix IDs …).
 
 - The bar above the tabs switches between **Base** and **Form 1**, **Form 2** … (name, ID, and what it
-  transforms from, e.g. "Form 1 – SSB Gogeta (449966) ← Base"). The tab you
+  transforms from, e.g. "Form 1 – SSB Gogeta (449966) ← Base"; "← (nothing – not reachable)" after the
+  form it transformed from was deleted). The tab you
   were on stays open. If anything on the screen isn't saved, it asks first, as when leaving the mod.
 - With a form selected, **Card, Categories, Super Attacks, Active Skill** and **Passive** show and change
   only that form's rows. The header (passive name, display name, description) is the form's own passive
@@ -101,7 +105,8 @@ use that ID exactly like a mod's (cards `<form>0` / `<form>1`, passive set `<for
   **Create form** writes everything in one save with a backup first and opens the form on its Card tab
   with a summary. The base and the copied card are never changed. When the copied card transforms, it
   asks whether to copy its forms too, as New mod does.
-- Deleting forms comes in a later version (V3.4).
+- **Delete form…** (next to **+ Add form…**, shown when a form is selected) deletes that form. See
+  *Deleting a form*.
 
 ### The transformation
 
@@ -144,6 +149,30 @@ When the card you copy (New mod, or Add form's copy starts) has a transformation
 
 Everything is one save with a backup first, and the source is never changed. The summary lists each form
 and transformation.
+
+### Deleting a form
+
+**Delete form…** deletes the form shown (never the base: use **Delete mod…** for that). It asks first,
+naming the form and listing exactly what goes:
+
+- its own rows: its two cards, category rows, passive set (rows and relations), its own conditions, Super
+  Attacks (effects and card rows), active skill (card row, its own ultimate special), **its own
+  transformation** (103 row and its nine `battle_params`), its own card identity (and set relations), and
+  its entry in the app's list;
+- **every transformation that points to it** in the base or the other forms of this mod: those 103 rows
+  and their nine `battle_params` rows, each named.
+
+Forms that transformed **from** the deleted form are listed too. They're **kept**, but their *transforms
+from* is cleared, so they can't be reached in battle until another form transforms into them (save a
+transformation into them).
+
+Never touched: the base's rows, the shared leader skill, the other forms' own rows (except the 103 rows
+and params pointing to the deleted form), the game's built-in conditions and anything outside the mod. An
+own condition or ultimate special still used by something that stays is kept, and the question says so.
+If an active skill **outside this mod** transforms into the form's card, the question warns about it and
+leaves it alone.
+
+It's one save with a backup first. Afterwards the editor shows the base.
 
 ## The editor's tabs
 
@@ -379,7 +408,10 @@ The app doesn't do these steps. Do them as before:
 
 Everything the app writes to the patches DB ends up in the export: the passive rows and conditions, and
 since V2 also the cards, categories, Super Attacks (`special_sets`, `specials`, `card_specials`), leader
-skill and active skill rows (with `card_active_skills` and any own ultimate special).
+skill and active skill rows (with `card_active_skills` and any own ultimate special). Since V3 it also
+includes the forms' rows (the same tables), the transformations' `battle_params`, and the own card
+identities (`card_unique_infos`, `card_unique_info_set_relations`). If your formatting script or the
+patcher only keeps some tables, make sure it keeps these too.
 
 The app keeps its own data (mods list, templates, settings) in `app_data\`, outside the DB, so it never
 ends up in the SQL export.

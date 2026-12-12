@@ -5,6 +5,9 @@ namespace DokkanPulse.Core.Data;
 /// <summary>The app's own list of mods: app_data\mods.json. Not stored in the patches DB, so it never reaches the patcher.</summary>
 public sealed class ModStore(string filePath)
 {
+    /// <summary>A form's "transforms from" after the form it transformed from was deleted (V3.4).</summary>
+    public const long NoTransformsFrom = 0;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -110,7 +113,9 @@ public sealed class ModStore(string filePath)
         var mods = Load().ToList();
         var i = mods.FindIndex(m => m.ModId == modId);
         if (i < 0 || mods[i].FindForm(formId) == null) return;
-        var left = mods[i].Forms!.Where(f => f.FormId != formId).ToList();
+        // Forms that transformed from it are kept, with "transforms from" cleared (0 = none) (V3.4).
+        var left = mods[i].Forms!.Where(f => f.FormId != formId)
+            .Select(f => f.TransformsFrom == formId ? f with { TransformsFrom = NoTransformsFrom } : f).ToList();
         mods[i] = mods[i] with { Forms = left.Count == 0 ? null : left };
         Save(mods);
     }
