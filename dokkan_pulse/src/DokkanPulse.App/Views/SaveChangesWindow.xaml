@@ -1,0 +1,18 @@
+<Window x:Class="DokkanPulse.App.Views.SaveChangesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Unsaved changes" Width="500" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Icon="/Assets/DokkanPulse.ico"
+        FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}">
+    <!-- 3.1.0: before an export – Save (the tabs' own Save), Don't save (export what's in the DB), Cancel -->
+    <StackPanel Margin="{StaticResource Pad16}">
+        <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="{StaticResource Above12}">
+            <Button x:Name="SaveButton" Content="Save" IsDefault="True" Click="Save_Click" Style="{StaticResource PrimaryButton}" MinWidth="96"
+                    ToolTip="Save the changes (as each tab's Save does), then export" />
+            <Button Content="Don't save" Click="DontSave_Click" MinWidth="96" Margin="{StaticResource Left8}"
+                    ToolTip="Export what's in the patches DB now; the changes stay on the tabs, unsaved" />
+            <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="{StaticResource Left8}" ToolTip="Don't export" />
+        </StackPanel>
+    </StackPanel>
+</Window>

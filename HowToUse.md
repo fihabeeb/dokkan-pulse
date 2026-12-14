@@ -438,20 +438,32 @@ Other options:
 
 ## After the app: getting mods into the game
 
-The app doesn't do these steps. Do them as before:
+Since 3.1.0 the app makes the SQL file itself – no DB Browser and no formatting script:
 
-1. **Close Dokkan Pulse** (or at least don't save while exporting).
-2. **DB Browser for SQLite:** open `mine 2.sqlite` and export it to an SQL file
-   (File → Export → Database to SQL file).
-3. **Format:** run your usual formatting script on the exported SQL.
-4. **Patcher:** give the formatted SQL file to the patcher.
+1. **Export in Dokkan Pulse:** click **Export** (top right, next to Codes / Settings) or press **Ctrl+E**
+   (also inside a mod).
+   - The first time, it asks where to save (e.g. `patch.sql`) and remembers it as the **Export file** in
+     Settings; after that, Export overwrites that file without asking. Change it in Settings → Export.
+   - **Export as…** asks every time (starting where you last saved with it) and doesn't change the Export file.
+   - If the open mod has unsaved changes, it asks first: **Save** (as each tab's Save), **Don't save** (export
+     what's in the DB) or **Cancel**.
+   - Afterwards a summary shows the rows per table, the total, the file size and the path, with **Open folder**
+     and **Copy path**.
+2. **Patcher:** give that file to the patcher.
+
+The file is what DB Browser's export (data only, column names kept, one row per INSERT) gave after the
+formatting script: only `INSERT OR REPLACE INTO "table" (…) VALUES (…);` lines, UTF-8, `\n` line endings.
+One difference: a line break stored as CRLF in a description is now one line break; the old route
+turned it into two (an extra blank line). The export only reads the patches DB (no backup needed), and the
+file is written to a temporary file first, so a failed export never leaves half a file. In sandbox mode it
+exports the sandbox DB and remembers the Export file in the sandbox's settings.
 
 Everything the app writes to the patches DB ends up in the export: the passive rows and conditions, and
 since V2 also the cards, categories, Super Attacks (`special_sets`, `specials`, `card_specials`), leader
 skill and active skill rows (with `card_active_skills` and any own ultimate special). Since V3 it also
 includes the forms' rows (the same tables), the transformations' `battle_params`, and the own card
-identities (`card_unique_infos`, `card_unique_info_set_relations`). If your formatting script or the
-patcher only keeps some tables, make sure it keeps these too.
+identities (`card_unique_infos`, `card_unique_info_set_relations`). The export always contains every table
+that has rows, like the manual export did.
 
 The app keeps its own data (mods list, templates, settings) in `app_data\`, outside the DB, so it never
 ends up in the SQL export.

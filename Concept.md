@@ -52,6 +52,7 @@ For V1, i want to focus on just adding data into "passive_skills", "passive_skil
 ### Scope
 - V1 covers **data entry only**: the app reads and writes rows in my existing patches database (.db).
 - Exporting to SQL, formatting, and feeding the patcher stay manual for now (DB Browser + my script). Automating those is a later version.
+  - 3.1.0: **Export** in the app replaces DB Browser's export + the formatting script (same file, written directly; a stored CRLF is now one line break). Feeding the patcher stays manual.
 - V1 tables: `passive_skills`, `passive_skill_set_relations`, `passive_skill_sets` and `skill_causalities` (see below).
 - V1 is for **new mods only**. Mods already in the DB (made before the app) aren't loaded or edited; editing/deleting applies to mods created in the app.
 

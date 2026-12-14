@@ -35,6 +35,12 @@ public sealed class AppSettings
     /// </summary>
     public Dictionary<string, double>? TableHeights { get; set; }
 
+    /// <summary>3.1.0: the SQL file Export writes (blank = the first Export asks where).</summary>
+    public string ExportPath { get; set; } = "";
+
+    /// <summary>3.1.0: the last file chosen with Export as… (its Save dialog starts there); blank = never used.</summary>
+    public string ExportAsPath { get; set; } = "";
+
     public static AppSettings CreateDefault(AppPaths paths) => new()
     {
         PatchDbPath = paths.DefaultPatchDb,
@@ -116,6 +122,8 @@ public sealed class SettingsStore(AppPaths paths, string? settingsFile = null)
             Theme = settings.Theme,
             Window = settings.Window,
             TableHeights = settings.TableHeights,
+            ExportPath = settings.ExportPath,
+            ExportAsPath = settings.ExportAsPath,
         };
         ConvertPaths(onDisk, ToStored);
 
@@ -143,7 +151,7 @@ public sealed class SettingsStore(AppPaths paths, string? settingsFile = null)
         string.IsNullOrWhiteSpace(path) ? path : Path.GetFullPath(path, Paths.RootFolder);
 
     private static string[] StoredPaths(AppSettings s) =>
-        [s.PatchDbPath, s.GameDbPath, s.CodesFolder, s.BackupsFolder];
+        [s.PatchDbPath, s.GameDbPath, s.CodesFolder, s.BackupsFolder, s.ExportPath, s.ExportAsPath];
 
     private static void ConvertPaths(AppSettings s, Func<string, string> convert)
     {
@@ -151,6 +159,8 @@ public sealed class SettingsStore(AppPaths paths, string? settingsFile = null)
         s.GameDbPath = convert(s.GameDbPath);
         s.CodesFolder = convert(s.CodesFolder);
         s.BackupsFolder = convert(s.BackupsFolder);
+        s.ExportPath = convert(s.ExportPath ?? "");
+        s.ExportAsPath = convert(s.ExportAsPath ?? "");
     }
 
     private static bool FillBlanks(AppSettings s, AppSettings d)

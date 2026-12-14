@@ -64,6 +64,30 @@
                 </Grid>
             </Border>
 
+            <!-- ============ Export (3.1.0) ============ -->
+            <Border Style="{StaticResource Card}" Padding="{StaticResource Pad16}" Margin="{StaticResource Below12}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource FormLabelWidth}" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.ColumnSpan="3" Text="Export" Style="{StaticResource SectionTitle}" Margin="{StaticResource Below8}" />
+
+                    <TextBlock Grid.Row="1" Text="Export file" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,4,0,0" />
+                    <StackPanel Grid.Row="1" Grid.Column="1">
+                        <TextBox Style="{StaticResource PathBox}" Text="{Binding ExportPath, Mode=OneWay}" AutomationProperties.Name="Export file path" />
+                        <TextBlock Text="{Binding ExportPathNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="{StaticResource Above4}" />
+                    </StackPanel>
+                    <Button Grid.Row="1" Grid.Column="2" Content="Choose…" Command="{Binding ChooseExportPathCommand}" VerticalAlignment="Top"
+                            Margin="{StaticResource Left8}" MinWidth="96" ToolTip="The SQL file Export (Ctrl+E) writes for the patcher" />
+                </Grid>
+            </Border>
+
             <!-- ============ Backups ============ -->
             <Border Style="{StaticResource Card}" Padding="{StaticResource Pad16}" Margin="{StaticResource Below12}">
                 <Grid>

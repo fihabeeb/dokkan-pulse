@@ -1,6 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.IO;
 using DokkanPulse.App.Services;
+using DokkanPulse.Core.Data;
+using DokkanPulse.Core.Export;
 
 namespace DokkanPulse.App.ViewModels;
 
@@ -94,6 +97,110 @@ public sealed partial class MainViewModel : ObservableObject
     {
         RefreshStatus();
         _returnTo = null;
+    }
+
+    // ------------------------------------------------------------------ 3.1.0: Export
+
+    public const string SqlFilter = "SQL file (*.sql)|*.sql|All files|*.*";
+    public const string DefaultExportName = "patch.sql";
+
+    /// <summary>
+    /// Export (Ctrl+E): the patches DB to the Settings' <i>Export file</i>. Not chosen yet → a Save dialog, and the
+    /// choice is saved in settings (the sandbox's own with --sandbox).
+    /// </summary>
+    [RelayCommand]
+    private void Export()
+    {
+        if (!ReadyToExport()) return;
+        var path = Services.ExportPath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            path = _dialogs.PickSaveFile("Export – where to save the SQL file (remembered for the next Export)", SqlFilter,
+                Path.Combine(Path.GetDirectoryName(Services.PatchDbPath) ?? Services.Paths.RootFolder, DefaultExportName), askOverwrite: true);
+            if (path == null) return;
+            try
+            {
+                Services.SetExportPath(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _dialogs.Error($"Couldn't save the export file in settings.json ({ex.Message}). Exporting anyway; the next Export will ask again.");
+            }
+        }
+        RunExport(path);
+    }
+
+    /// <summary>Export as…: a Save dialog every time, starting at the last one; doesn't change the Export file.</summary>
+    [RelayCommand]
+    private void ExportAs()
+    {
+        if (!ReadyToExport()) return;
+        var start = !string.IsNullOrWhiteSpace(Services.ExportAsPath) ? Services.ExportAsPath
+            : !string.IsNullOrWhiteSpace(Services.ExportPath) ? Services.ExportPath
+            : Path.Combine(Path.GetDirectoryName(Services.PatchDbPath) ?? Services.Paths.RootFolder, DefaultExportName);
+        var path = _dialogs.PickSaveFile("Export as", SqlFilter, start, askOverwrite: true);
+        if (path == null) return;
+        Services.SetExportAsPath(path);
+        RunExport(path);
+    }
+
+    /// <summary>The patches DB is open, and unsaved changes are saved or left (Save / Don't save / Cancel).</summary>
+    private bool ReadyToExport()
+    {
+        if (Services.Db == null)
+        {
+            _dialogs.Error("The patches DB isn't open (see the red bar). Open it with Open… or in Settings, then export.");
+            return false;
+        }
+        // The mod on screen, or the one Settings / Codes will go back to.
+        var editor = CurrentPage as ModEditorViewModel ?? _returnTo as ModEditorViewModel;
+        if (editor == null) return true;
+        var tabs = editor.UnsavedTabs();
+        if (tabs.Count == 0) return true;
+
+        var what = editor.IsForm ? "form" : "mod";
+        var choice = _dialogs.AskSaveChanges(
+            $"The {what} {editor.WindowName} has unsaved changes ({string.Join(", ", tabs)}).\n\n" +
+            "The export reads the patches DB, so changes that aren't saved won't be in the file.");
+        switch (choice)
+        {
+            case SaveChoice.Cancel:
+                return false;
+            case SaveChoice.DontSave:
+                return true;
+            default:
+                if (editor.SaveAllChanges()) return true;
+                _dialogs.Error($"Not exported: some changes couldn't be saved ({string.Join(", ", editor.UnsavedTabs())}). " +
+                               "The tab says what to fix; fix it and export again, or choose Don't save.");
+                if (CurrentPage != editor && (CurrentPage is not CodesViewModel codes || LeaveCodes(codes))) GoBack();
+                return false;
+        }
+    }
+
+    /// <summary>Exports, then shows the summary; any problem is a message saying what to do (nothing half-written).</summary>
+    private void RunExport(string path)
+    {
+        ExportSummary summary;
+        try
+        {
+            summary = SqlExporter.Export(Services.PatchDbPath, path);
+        }
+        catch (ExportException ex)
+        {
+            _dialogs.Error(ex.Message);
+            return;
+        }
+        catch (DatabaseLockedException ex)
+        {
+            _dialogs.Error($"{ex.Message} Nothing was exported.");
+            return;
+        }
+        catch (Exception ex) when (ex is PatchDbException or Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
+        {
+            _dialogs.Error($"Couldn't export: {ex.Message} Nothing was written; check the patches DB opens (Settings) and try again.");
+            return;
+        }
+        _dialogs.ShowExportSummary(new ExportSummaryViewModel(summary, _dialogs));
     }
 
     public string PatchDbPath => Services.PatchDbPath;

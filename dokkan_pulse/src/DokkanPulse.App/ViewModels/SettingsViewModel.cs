@@ -97,6 +97,38 @@ public sealed partial class SettingsViewModel : ObservableObject
         Changed();
     }
 
+    // ------------------------------------------------------------------ 3.1.0: export file
+
+    /// <summary>The file Export writes; blank until chosen.</summary>
+    public string ExportPath => _services.ExportPath;
+
+    public string ExportPathNote => string.IsNullOrWhiteSpace(ExportPath)
+        ? "Not chosen yet – the first Export (Ctrl+E) asks where to save, or choose it here."
+        : (IsSandbox ? "Saved in the sandbox's settings.json as: " : "Saved in settings.json as: ") + _services.StoredForm(ExportPath) +
+          ". Export overwrites it; Export as… doesn't change it.";
+
+    [RelayCommand]
+    private void ChooseExportPath()
+    {
+        var start = string.IsNullOrWhiteSpace(ExportPath)
+            ? Path.Combine(Path.GetDirectoryName(PatchDbPath) ?? _services.Paths.RootFolder, MainViewModel.DefaultExportName)
+            : ExportPath;
+        var path = _dialogs.PickSaveFile("Export file – where Export saves the SQL file", MainViewModel.SqlFilter, start, askOverwrite: false);
+        if (path == null) return;
+        try
+        {
+            _services.SetExportPath(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Show($"Couldn't save settings.json: {ex.Message}", isError: true);
+            return;
+        }
+        OnPropertyChanged(nameof(ExportPath));
+        OnPropertyChanged(nameof(ExportPathNote));
+        Show("Export file saved.", isError: false);
+    }
+
     // ------------------------------------------------------------------ backups
 
     [ObservableProperty] public partial string BackupCountText { get; set; } = "";

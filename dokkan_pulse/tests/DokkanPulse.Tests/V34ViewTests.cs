@@ -139,6 +139,9 @@ public sealed class Version34ViewTests(GameDbFixture game) : IDisposable
 
                 // 3.0.2: builder with the category picker, Categories window, Codes → Categories, condition tooltips.
                 v302 = Version302Screens.Show(services, game, dialogs);
+
+                // 3.1.0: main window (Export, Export as…, Ctrl+E), Settings' Export file, Save / Don't save / Cancel, summary.
+                Version310Screens.Show(services, dialogs, _tmp);
             }
             catch (Exception e) { failure = e; }
             finally

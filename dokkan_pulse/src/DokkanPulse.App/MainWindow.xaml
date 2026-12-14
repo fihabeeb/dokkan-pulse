@@ -19,6 +19,10 @@
             <views:CodesView />
         </DataTemplate>
     </Window.Resources>
+    <Window.InputBindings>
+        <!-- 3.1.0: Export from anywhere, also inside a mod -->
+        <KeyBinding Key="E" Modifiers="Control" Command="{Binding ExportCommand}" />
+    </Window.InputBindings>
 
     <DockPanel>
         <!-- Top bar: app name, then the two databases as chips (dot = opened fine / problem, full path on hover) -->
@@ -37,6 +41,16 @@
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="{StaticResource Right8}" />
                     <TextBlock Text="Codes" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <!-- 3.1.0: the patches DB as the SQL file for the patcher -->
+            <Button DockPanel.Dock="Right" Content="Export as…" Command="{Binding ExportAsCommand}" Padding="8,4" VerticalAlignment="Center"
+                    Margin="{StaticResource Right8}" ToolTip="Export to a file you choose (doesn't change the Export file in Settings)" />
+            <Button DockPanel.Dock="Right" Command="{Binding ExportCommand}" Padding="8,4" VerticalAlignment="Center" Margin="{StaticResource Right8}"
+                    AutomationProperties.Name="Export" ToolTip="Export the patches DB as the SQL file for the patcher, to the Export file in Settings (Ctrl+E)">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xEDE1;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="{StaticResource Right8}" />
+                    <TextBlock Text="Export" VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
             <StackPanel Orientation="Horizontal">

@@ -45,6 +45,34 @@ public sealed class FakeDialogs : IDialogService
     public Func<TemplatesViewModel, bool>? OnTemplates { get; set; }
 
     public bool ShowTemplates(TemplatesViewModel templates) => OnTemplates?.Invoke(templates) ?? false;
+
+    // 3.1.0: export
+    /// <summary>Answer to the next Save dialog (null = Cancel); used once. Where each Save dialog started.</summary>
+    public string? NextSavePick { get; set; }
+    public List<string?> SaveDialogStarts { get; } = [];
+
+    public string? PickSaveFile(string title, string filter, string? startPath, bool askOverwrite)
+    {
+        SaveDialogStarts.Add(startPath);
+        var p = NextSavePick;
+        NextSavePick = null;
+        return p;
+    }
+
+    /// <summary>Answer to Save / Don't save / Cancel; the questions asked.</summary>
+    public SaveChoice SaveChoiceAnswer { get; set; } = SaveChoice.Cancel;
+    public List<string> SaveQuestions { get; } = [];
+
+    public SaveChoice AskSaveChanges(string message) { SaveQuestions.Add(message); return SaveChoiceAnswer; }
+
+    public List<ExportSummaryViewModel> Summaries { get; } = [];
+    public void ShowExportSummary(ExportSummaryViewModel summary) => Summaries.Add(summary);
+
+    public List<string> ShownInFolder { get; } = [];
+    public void ShowInFolder(string file) => ShownInFolder.Add(file);
+
+    public List<string> Copied { get; } = [];
+    public bool CopyText(string text) { Copied.Add(text); return true; }
 }
 
 /// <summary>

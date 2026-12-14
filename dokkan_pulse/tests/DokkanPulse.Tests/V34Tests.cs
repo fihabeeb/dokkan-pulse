@@ -281,5 +281,5 @@ public sealed class Version34Tests : IDisposable
     }
 
     [Fact]
-    public void The_version_is_3_0_2() => Assert.Equal("Dokkan Pulse 3.0.2", SettingsViewModel.VersionText);
+    public void The_version_is_3_1_0() => Assert.Equal("Dokkan Pulse 3.1.0", SettingsViewModel.VersionText);
 }

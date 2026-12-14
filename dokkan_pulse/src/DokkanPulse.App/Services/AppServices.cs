@@ -93,6 +93,26 @@ public sealed class AppServices : DokkanPulse.App.Controls.ITableHeightStore
     public bool GameDbFromCommandLine => _options.GameDb != null;
 
     public string CodesFolder => Settings.CodesFolder;
+
+    /// <summary>3.1.0: the file Export writes; blank = not chosen yet. With --sandbox it's the sandbox's settings.</summary>
+    public string ExportPath => Settings.ExportPath;
+
+    /// <summary>3.1.0: the last file chosen with Export as… (blank = never).</summary>
+    public string ExportAsPath => Settings.ExportAsPath;
+
+    /// <summary>Saves the Export file in settings.json (throws if settings.json can't be written).</summary>
+    public void SetExportPath(string path)
+    {
+        Settings.ExportPath = Path.GetFullPath(path);
+        Store.Save(Settings);
+    }
+
+    /// <summary>Remembers the last Export as… file (best effort: a settings.json problem doesn't stop the export).</summary>
+    public void SetExportAsPath(string path)
+    {
+        Settings.ExportAsPath = Path.GetFullPath(path);
+        TrySaveSettings();
+    }
     public int BackupCount => Settings.BackupCount;
 
     /// <summary>Uses another codes folder, remembers it, and reloads everything that uses the codes.</summary>

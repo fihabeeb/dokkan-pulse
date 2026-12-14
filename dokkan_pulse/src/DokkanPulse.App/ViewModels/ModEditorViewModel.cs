@@ -269,6 +269,42 @@ public sealed partial class ModEditorViewModel : ObservableObject
         return true;
     }
 
+    // ------------------------------------------------------------------ 3.1.0: before an export
+
+    /// <summary>The tabs with changes not saved to the patches DB ("Passive", "Card", …); empty = none.</summary>
+    public IReadOnlyList<string> UnsavedTabs()
+    {
+        var tabs = new List<string>();
+        if (ModDetailsDirty) tabs.Add(IsForm ? "Form details" : "Mod details");
+        if (HasUnsavedRowChanges) tabs.Add("Passive");
+        if (Card.HasUnsavedChanges) tabs.Add("Card");
+        if (Categories.HasUnsavedChanges) tabs.Add("Categories");
+        if (Leader.HasUnsavedChanges) tabs.Add("Leader Skill");
+        if (Active.HasUnsavedChanges) tabs.Add("Active Skill");
+        if (SuperAttacks.HasUnsavedChanges) tabs.Add("Super Attacks");
+        return tabs;
+    }
+
+    /// <summary>
+    /// Saves every tab's unsaved changes as its own Save button does (each shows its message, as usual).
+    /// True when nothing is left unsaved; false when a save was refused (e.g. a field to fix) – the tab says why.
+    /// </summary>
+    public bool SaveAllChanges()
+    {
+        if (ModDetailsDirty) SaveModDetailsCommand.Execute(null);
+        if (HasUnsavedRowChanges) SaveChangesCommand.Execute(null);
+        if (Card.HasUnsavedChanges) Card.SaveCommand.Execute(null);
+        if (Categories.HasUnsavedChanges) Categories.SaveCommand.Execute(null);
+        if (Leader.SetDirty) Leader.SaveSetCommand.Execute(null);
+        if (Leader.HasUnsavedRowChanges) Leader.SaveChangesCommand.Execute(null);
+        if (Active.HasUnsavedSetChanges) Active.SaveSetCommand.Execute(null);
+        if (Active.HasUnsavedEffectChanges) Active.SaveEffectCommand.Execute(null);
+        if (Active.HasUnsavedTransformationChanges) Active.SaveTransformationCommand.Execute(null);
+        if (SuperAttacks.HasUnsavedSaChanges) SuperAttacks.SaveSaCommand.Execute(null);
+        if (SuperAttacks.HasUnsavedEffectChanges) SuperAttacks.SaveEffectCommand.Execute(null);
+        return UnsavedTabs().Count == 0;
+    }
+
     /// <summary>
     /// Deletes the whole mod after asking (naming the mod and what goes): every row it owns in the V1 and V2
     /// tables, in one save with a backup first, and its mods.json entry. Then back to the mods list.
