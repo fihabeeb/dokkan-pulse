@@ -70,6 +70,13 @@ public sealed class SubTargetPickList(LookupList? sets)
 /// <summary>A row in the leader skill table, with codes turned into names.</summary>
 public sealed record LeaderRowItem(LeaderSkillRow Row, string Timing, string Effect, string Values, string Target, string SubTarget, string Calc, string Conditions)
 {
+    /// <summary>Makes <see cref="ConditionsTip"/>, the first time it's shown.</summary>
+    public Func<string?>? MakeConditionsTip { get; init; }
+
+    /// <summary>The conditions in plain words (category names included), for the table's tooltip; null when none.</summary>
+    public string? ConditionsTip => (_tip ??= new Lazy<string?>(() => MakeConditionsTip?.Invoke() is { Length: > 0 } t ? t : null)).Value;
+    private Lazy<string?>? _tip;
+
     public long Id => Row.Id;
 }
 
@@ -449,7 +456,8 @@ public sealed partial class LeaderSkillEditorViewModel : ObservableObject
             $"{r.TargetType} – {Name(Targets, r.TargetType)}",
             $"{r.SubTargetTypeSetId} – {SubTargets.Describe(r.SubTargetTypeSetId)}",
             $"{r.CalcOption} – {Name(CalcOptions, r.CalcOption)}",
-            conditions);
+            conditions)
+        { MakeConditionsTip = () => _describer.DescribeColumn(r.CausalityConditions) };
     }
 
     private sealed record FormSnapshot(long? Exec, long? Target, long? Sub, long? Eff, long? Calc, string Values, string Conditions, string New);

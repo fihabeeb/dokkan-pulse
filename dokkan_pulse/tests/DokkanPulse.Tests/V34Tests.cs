@@ -213,7 +213,7 @@ public sealed class Version34Tests : IDisposable
         Assert.Contains("the transformation of the base mod", question);
         Assert.Contains($"form {f2} \"Second\"", question);
         Assert.Contains("can't be reached", question);
-        Assert.Contains($"condition(s) {used}", question);
+        Assert.Contains($"Kept: condition {used}, still used by the base {m} (active skill {m}).", question);   // 3.0.2: says by whom
         Assert.Contains($"ultimate special {f1}", question);
         Assert.Contains("⚠ Active skill 149966", question);
 
@@ -281,5 +281,5 @@ public sealed class Version34Tests : IDisposable
     }
 
     [Fact]
-    public void The_version_is_3_0_1() => Assert.Equal("Dokkan Pulse 3.0.1", SettingsViewModel.VersionText);
+    public void The_version_is_3_0_2() => Assert.Equal("Dokkan Pulse 3.0.2", SettingsViewModel.VersionText);
 }

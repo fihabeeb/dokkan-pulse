@@ -191,7 +191,7 @@ public sealed partial class PatchDb
         // Conditions: an own condition goes unless a row that stays still mentions it.
         var deleting = byOwner.SelectMany(o => o.Rows).Concat(pointingRows).ToHashSet();
         var stillUsed = new HashSet<long>();
-        foreach (var table in ConditionTables)
+        foreach (var table in AllConditionTables)
         {
             if (!Sql.TableExists(conn, table)) continue;
             foreach (var (id, text) in Sql.Query(conn,

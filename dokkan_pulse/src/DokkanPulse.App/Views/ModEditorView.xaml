@@ -570,7 +570,13 @@
                     <DataGridTextColumn Header="eff 1" Binding="{Binding Row.EffValue1}" Width="60" />
                     <DataGridTextColumn Header="eff 2" Binding="{Binding Row.EffValue2}" Width="60" />
                     <DataGridTextColumn Header="eff 3" Binding="{Binding Row.EffValue3}" Width="60" />
-                    <DataGridTextColumn Header="Conditions" Binding="{Binding Conditions}" Width="1.1*" ElementStyle="{StaticResource MonoCell}" />
+                    <DataGridTextColumn Header="Conditions" Binding="{Binding Conditions}" Width="1.1*" ElementStyle="{StaticResource MonoCell}">
+                            <DataGridTextColumn.CellStyle>
+                                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                    <Setter Property="ToolTip" Value="{Binding ConditionsTip}" />
+                                </Style>
+                            </DataGridTextColumn.CellStyle>
+                        </DataGridTextColumn>
                     <DataGridTextColumn Header="Updated" Binding="{Binding Row.UpdatedAt}" Width="135" />
                 </DataGrid.Columns>
             </DataGrid>

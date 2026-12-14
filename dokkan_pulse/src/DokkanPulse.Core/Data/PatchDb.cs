@@ -466,33 +466,51 @@ public sealed partial class PatchDb
         ("$values", string.IsNullOrWhiteSpace(p.EfficacyValues) ? "{}" : p.EfficacyValues.Trim()),
     ];
 
-    /// <summary>
-    /// Removes the mod's own conditions that no row of <see cref="ConditionTables"/> (passives, leader skills,
-    /// SA effects, card SA rows, the active skill) mentions any more.
-    /// Matches on the raw text, so even rows with broken JSON keep their conditions.
-    /// Built-in game conditions are never touched (they aren't in the mod's ID scheme).
-    /// </summary>
-    /// <summary>Tables whose causality_conditions can use the mod's own conditions.</summary>
+    /// <summary>Tables whose causality_conditions can use the mod's own conditions (the ones the app writes).</summary>
     private static readonly string[] ConditionTables = ["passive_skills", "leader_skills", "specials", "card_specials", "active_skill_sets"];
 
-    private static void DeleteUnusedConditions(SqliteConnection conn, long modId)
+    /// <summary>
+    /// Every table with a causality_conditions column (the app's, plus ones it doesn't write, such as standby skills): a
+    /// condition any of them mentions counts as used, so cleanup never removes it.
+    /// </summary>
+    private static readonly string[] AllConditionTables =
+    [
+        .. ConditionTables, "dokkan_field_efficacies", "enemy_round_skills", "enemy_skills", "potential_skills", "special_bonuses",
+        "support_memory_skills", "standby_skill_sets", "finish_skill_sets",
+    ];
+
+    /// <summary>
+    /// Removes the own conditions of the whole mod (the base and every form, 3.0.2: they can use each other's) that no row
+    /// of <see cref="ConditionTables"/> (passives, leader skills, SA effects, card SA rows, active skills) mentions any more,
+    /// in any owner. Matches on the raw text, so even rows with broken JSON keep their conditions.
+    /// Built-in game conditions are never touched.
+    /// </summary>
+    private void DeleteUnusedConditions(SqliteConnection conn, long modId)
     {
-        var own = Sql.Ids(conn, "skill_causalities").Where(id => IdAllocator.BelongsTo(id, modId)).ToList();
+        var owners = OwnerIds(modId);
+        var own = Sql.Ids(conn, "skill_causalities")
+            .Where(id => owners.Any(o => IdAllocator.BelongsTo(id, o)) && !_game.HasCausality(id)).ToList();
         if (own.Count == 0) return;
 
-        var texts = new List<string>();
-        foreach (var table in ConditionTables)
-            if (Sql.TableExists(conn, table))
-                texts.AddRange(Sql.Query(conn,
-                    $"SELECT causality_conditions FROM {table} WHERE causality_conditions IS NOT NULL AND causality_conditions <> ''",
-                    r => Sql.Text(r, 0)));
-        var used = new HashSet<long>();
-        foreach (var t in texts)
-        foreach (Match m in Regex.Matches(t, @"\d+"))
-            if (long.TryParse(m.Value, out var n)) used.Add(n);
-
+        var used = UsedConditionIds(conn);
         foreach (var id in own.Where(id => !used.Contains(id)))
             Sql.Execute(conn, "DELETE FROM skill_causalities WHERE id = $id", ("$id", id));
+    }
+
+    /// <summary>Every number in any causality_conditions of <see cref="AllConditionTables"/> (every row, every owner).</summary>
+    private static HashSet<long> UsedConditionIds(SqliteConnection conn)
+    {
+        var used = new HashSet<long>();
+        foreach (var table in AllConditionTables)
+        {
+            if (!Sql.TableExists(conn, table)) continue;
+            foreach (var t in Sql.Query(conn,
+                         $"SELECT causality_conditions FROM {table} WHERE causality_conditions IS NOT NULL AND causality_conditions <> ''",
+                         r => Sql.Text(r, 0)))
+            foreach (Match m in Regex.Matches(t, @"\d+"))
+                if (long.TryParse(m.Value, out var n)) used.Add(n);
+        }
+        return used;
     }
 
     private void ValidateInput(PassiveInput input, IReadOnlyList<CausalityInput> newConditions)

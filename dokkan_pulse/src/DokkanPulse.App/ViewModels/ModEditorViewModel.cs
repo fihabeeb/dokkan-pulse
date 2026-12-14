@@ -16,6 +16,13 @@ namespace DokkanPulse.App.ViewModels;
 /// <summary>A row in the mod's passive table, with codes turned into names.</summary>
 public sealed record PassiveRowItem(PassiveRow Row, string Timing, string Effect, string Target, string SubTarget, string Calc, string Conditions)
 {
+    /// <summary>Makes <see cref="ConditionsTip"/>, the first time it's shown.</summary>
+    public Func<string?>? MakeConditionsTip { get; init; }
+
+    /// <summary>The conditions in plain words (category names included), for the table's tooltip; null when none.</summary>
+    public string? ConditionsTip => (_tip ??= new Lazy<string?>(() => MakeConditionsTip?.Invoke() is { Length: > 0 } t ? t : null)).Value;
+    private Lazy<string?>? _tip;
+
     public long Id => Row.Id;
 }
 
@@ -308,10 +315,17 @@ public sealed partial class ModEditorViewModel : ObservableObject
     }
 
     /// <summary>"Kept: …" and "⚠ …" lines of a delete question.</summary>
-    private static IEnumerable<string> KeptLines(DeletionPlan plan)
+    private IEnumerable<string> KeptLines(DeletionPlan plan)
     {
+        // 3.0.2: an own condition still used by the base / another form (or anything else that stays) is kept; say by whom.
         if (plan.All.KeptConditions.Count > 0)
-            yield return $"Kept: condition(s) {string.Join(", ", plan.All.KeptConditions)}, still used by rows that stay.";
+        {
+            var deleting = plan.All.Rows.ToHashSet();
+            var uses = Db.ConditionUses(plan.All.KeptConditions);
+            foreach (var id in plan.All.KeptConditions)
+                yield return $"Kept: condition {id}, still used by " +
+                             $"{Db.DescribeUses(plan.Mod.ModId, uses[id].Where(u => !deleting.Contains((u.Table, u.RowId))))}.";
+        }
         foreach (var o in plan.ByOwner.Where(o => o.KeptUltimateSpecial))
             yield return $"Kept: ultimate special {o.ModId}, still used by an active skill that stays.";
         foreach (var w in plan.OutsideReferences) yield return "⚠ " + w;
@@ -667,7 +681,8 @@ public sealed partial class ModEditorViewModel : ObservableObject
         return new PassiveRowItem(p, $"{p.ExecTimingType} – {Name(ExecTimings, p.ExecTimingType)}",
             $"{p.EfficacyType} – {Name(Efficacies, p.EfficacyType)}", $"{p.TargetType} – {Name(Targets, p.TargetType)}",
             $"{p.SubTargetTypeSetId} – {SubTargets.Describe(p.SubTargetTypeSetId)}",
-            $"{p.CalcOption} – {Name(CalcOptions, p.CalcOption)}", conditions);
+            $"{p.CalcOption} – {Name(CalcOptions, p.CalcOption)}", conditions)
+        { MakeConditionsTip = () => _describer.DescribeColumn(p.CausalityConditions) };
     }
 
     private void LoadForm(PassiveRow p)

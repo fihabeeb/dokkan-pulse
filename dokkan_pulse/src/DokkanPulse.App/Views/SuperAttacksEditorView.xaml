@@ -296,7 +296,13 @@
                         <DataGridTextColumn Header="eff 1" Binding="{Binding Row.EffValue1}" Width="55" />
                         <DataGridTextColumn Header="eff 2" Binding="{Binding Row.EffValue2}" Width="55" />
                         <DataGridTextColumn Header="eff 3" Binding="{Binding Row.EffValue3}" Width="55" />
-                        <DataGridTextColumn Header="Conditions" Binding="{Binding Conditions}" Width="0.8*" />
+                        <DataGridTextColumn Header="Conditions" Binding="{Binding Conditions}" Width="0.8*">
+                            <DataGridTextColumn.CellStyle>
+                                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                    <Setter Property="ToolTip" Value="{Binding ConditionsTip}" />
+                                </Style>
+                            </DataGridTextColumn.CellStyle>
+                        </DataGridTextColumn>
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>

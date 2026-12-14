@@ -153,17 +153,22 @@ public sealed partial class PatchDb
         }
         var leaderBase = baseModId ?? rootId;
 
+        // 3.0.2: a character's row using another copied character's own condition points to that character's copy.
+        var conditions = new CopyConditions();
+        for (var i = 0; i < nodes.Count; i++) conditions.Owners.TryAdd(nodes[i].CardId / 10, ids[i]);
+
         var plans = new List<CopyPlan>();
         for (var i = 0; i < nodes.Count; i++)
         {
             if (i == 0)
             {
-                plans.Add(PlanCopy(rootId, passiveName, description, source, cardId, now, sharedLeaderSetId: baseModId, withForms: true));
+                plans.Add(PlanCopy(rootId, passiveName, description, source, cardId, now, sharedLeaderSetId: baseModId, withForms: true,
+                    conditions: conditions));
                 continue;
             }
             var set = SourcePassiveSet(nodes[i].Source, nodes[i].CardId);
             plans.Add(PlanCopy(ids[i], string.IsNullOrWhiteSpace(set?.Name) ? nodes[i].Name : set!.Name!, set?.ItemizedDescription ?? "",
-                nodes[i].Source, nodes[i].CardId, now, sharedLeaderSetId: leaderBase, withForms: true));
+                nodes[i].Source, nodes[i].CardId, now, sharedLeaderSetId: leaderBase, withForms: true, conditions: conditions));
         }
 
         var rows = new List<(string Table, Dictionary<string, object?> Row)>();

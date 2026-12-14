@@ -56,6 +56,12 @@
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+        <!-- This mod's tab: the own conditions of the base and every form, grouped by owner (3.0.2) -->
+        <CollectionViewSource x:Key="ModConditionsByOwner" Source="{Binding ModConditions}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="Group" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
         <!-- Small copy button beside a preview line -->
         <Style x:Key="CopyButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Content" Value="Copy" />
@@ -202,34 +208,76 @@
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="{StaticResource FormRowHeight}" />
-                                    <RowDefinition Height="{StaticResource FormRowHeight}" />
-                                    <RowDefinition Height="{StaticResource FormRowHeight}" />
-                                    <RowDefinition Height="{StaticResource FormRowHeight}" />
+                                    <RowDefinition Height="Auto" MinHeight="34" />
+                                    <RowDefinition Height="Auto" MinHeight="34" />
+                                    <RowDefinition Height="Auto" MinHeight="34" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="causality_type" Style="{StaticResource FieldLabel}" />
                                 <c:CodePicker Grid.Column="1" Height="{StaticResource FieldHeight}" List="{Binding CausalityTypes}" SelectedId="{Binding NewTypeId}" />
 
                                 <TextBlock Grid.Row="1" Text="{Binding NewValue1Label}" Style="{StaticResource FieldLabel}" ToolTip="cau_val1" />
-                                <DockPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center">
-                                    <ComboBox Style="{StaticResource OptionPicker}" Tag="1" ItemsSource="{Binding NewValue1Options}"
-                                              SelectionChanged="OptionPicked"
-                                              Visibility="{Binding NewValue1Options, Converter={StaticResource EmptyToCollapsed}}" />
-                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewValue1Text, UpdateSourceTrigger=PropertyChanged}" />
-                                </DockPanel>
+                                <Grid Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Margin="0,4">
+                                    <DockPanel Visibility="{Binding NewValue1IsCategory, Converter={StaticResource InverseBoolToVisibility}}">
+                                        <ComboBox Style="{StaticResource OptionPicker}" Tag="1" ItemsSource="{Binding NewValue1Options}"
+                                                  SelectionChanged="OptionPicked"
+                                                  Visibility="{Binding NewValue1Options, Converter={StaticResource EmptyToCollapsed}}" />
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewValue1Text, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="cau_val1" />
+                                    </DockPanel>
+                                    <!-- a category value (3.0.2): searchable picker, the category's name under it, and the whole list -->
+                                    <StackPanel Visibility="{Binding NewValue1IsCategory, Converter={StaticResource BoolToVisibility}}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Categories…" Margin="{StaticResource Left8}" Click="ShowCategories_Click" Tag="1"
+                                                    ToolTip="The list of all categories (ID, name). It stays open while you build; Use / double-click fills this field." />
+                                            <c:CodePicker Tag="1" Height="{StaticResource FieldHeight}" List="{Binding Categories}"
+                                                          SelectedId="{Binding NewValue1CategoryId}" GotKeyboardFocus="CategoryField_GotKeyboardFocus"
+                                                          AutomationProperties.Name="Category for cau_val1" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding NewValue1CategoryText}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}" />
+                                    </StackPanel>
+                                </Grid>
                                 <TextBlock Grid.Row="2" Text="{Binding NewValue2Label}" Style="{StaticResource FieldLabel}" ToolTip="cau_val2" />
-                                <DockPanel Grid.Row="2" Grid.Column="1" VerticalAlignment="Center">
-                                    <ComboBox Style="{StaticResource OptionPicker}" Tag="2" ItemsSource="{Binding NewValue2Options}"
-                                              SelectionChanged="OptionPicked"
-                                              Visibility="{Binding NewValue2Options, Converter={StaticResource EmptyToCollapsed}}" />
-                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewValue2Text, UpdateSourceTrigger=PropertyChanged}" />
-                                </DockPanel>
+                                <Grid Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" Margin="0,4">
+                                    <DockPanel Visibility="{Binding NewValue2IsCategory, Converter={StaticResource InverseBoolToVisibility}}">
+                                        <ComboBox Style="{StaticResource OptionPicker}" Tag="2" ItemsSource="{Binding NewValue2Options}"
+                                                  SelectionChanged="OptionPicked"
+                                                  Visibility="{Binding NewValue2Options, Converter={StaticResource EmptyToCollapsed}}" />
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewValue2Text, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="cau_val2" />
+                                    </DockPanel>
+                                    <!-- a category value (3.0.2): searchable picker, the category's name under it, and the whole list -->
+                                    <StackPanel Visibility="{Binding NewValue2IsCategory, Converter={StaticResource BoolToVisibility}}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Categories…" Margin="{StaticResource Left8}" Click="ShowCategories_Click" Tag="2"
+                                                    ToolTip="The list of all categories (ID, name). It stays open while you build; Use / double-click fills this field." />
+                                            <c:CodePicker Tag="2" Height="{StaticResource FieldHeight}" List="{Binding Categories}"
+                                                          SelectedId="{Binding NewValue2CategoryId}" GotKeyboardFocus="CategoryField_GotKeyboardFocus"
+                                                          AutomationProperties.Name="Category for cau_val2" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding NewValue2CategoryText}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}" />
+                                    </StackPanel>
+                                </Grid>
                                 <TextBlock Grid.Row="3" Text="{Binding NewValue3Label}" Style="{StaticResource FieldLabel}" ToolTip="cau_val3" />
-                                <DockPanel Grid.Row="3" Grid.Column="1" VerticalAlignment="Center">
-                                    <ComboBox Style="{StaticResource OptionPicker}" Tag="3" ItemsSource="{Binding NewValue3Options}"
-                                              SelectionChanged="OptionPicked"
-                                              Visibility="{Binding NewValue3Options, Converter={StaticResource EmptyToCollapsed}}" />
-                                    <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewValue3Text, UpdateSourceTrigger=PropertyChanged}" />
-                                </DockPanel>
+                                <Grid Grid.Row="3" Grid.Column="1" VerticalAlignment="Center" Margin="0,4">
+                                    <DockPanel Visibility="{Binding NewValue3IsCategory, Converter={StaticResource InverseBoolToVisibility}}">
+                                        <ComboBox Style="{StaticResource OptionPicker}" Tag="3" ItemsSource="{Binding NewValue3Options}"
+                                                  SelectionChanged="OptionPicked"
+                                                  Visibility="{Binding NewValue3Options, Converter={StaticResource EmptyToCollapsed}}" />
+                                        <TextBox Height="{StaticResource FieldHeight}" Text="{Binding NewValue3Text, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="cau_val3" />
+                                    </DockPanel>
+                                    <!-- a category value (3.0.2): searchable picker, the category's name under it, and the whole list -->
+                                    <StackPanel Visibility="{Binding NewValue3IsCategory, Converter={StaticResource BoolToVisibility}}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Categories…" Margin="{StaticResource Left8}" Click="ShowCategories_Click" Tag="3"
+                                                    ToolTip="The list of all categories (ID, name). It stays open while you build; Use / double-click fills this field." />
+                                            <c:CodePicker Tag="3" Height="{StaticResource FieldHeight}" List="{Binding Categories}"
+                                                          SelectedId="{Binding NewValue3CategoryId}" GotKeyboardFocus="CategoryField_GotKeyboardFocus"
+                                                          AutomationProperties.Name="Category for cau_val3" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding NewValue3CategoryText}" Style="{StaticResource Caption}" Margin="{StaticResource Above4}" />
+                                    </StackPanel>
+                                </Grid>
                             </Grid>
                             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4,0,12">
                                 <Button Content="Add new condition" Command="{Binding AddNewCommand}" />
@@ -251,12 +299,30 @@
                     <TabItem Header="This mod's">
                         <DockPanel Margin="{StaticResource Pad8}">
                             <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="{StaticResource Below8}"
-                                       Text="Reuse one of this mod's conditions instead of making a duplicate. Double-click to add." />
+                                       Text="Reuse an own condition of the base or any form of this mod instead of making a duplicate. Another form's condition is only referenced by its ID and stays that form's. Double-click to add." />
                             <Button DockPanel.Dock="Bottom" Content="Add" Command="{Binding AddModConditionCommand}"
                                     HorizontalAlignment="Left" Margin="{StaticResource Above8}" />
-                            <ListBox x:Name="ModList" ItemsSource="{Binding ModConditions}" SelectedItem="{Binding SelectedModCondition}"
-                                     ItemTemplate="{StaticResource InfoTemplate}" MouseDoubleClick="ModList_MouseDoubleClick"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                            <ListBox x:Name="ModList" ItemsSource="{Binding Source={StaticResource ModConditionsByOwner}}" SelectedItem="{Binding SelectedModCondition}"
+                                     MouseDoubleClick="ModList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.HeaderTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource SubHeading}" Margin="0,8,0,2" />
+                                            </DataTemplate>
+                                        </GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </ListBox.GroupStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ConditionInfo}">
+                                        <StackPanel>
+                                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource InfoTemplate}" />
+                                            <TextBlock Text="{Binding Uses}" Style="{StaticResource Caption}" Margin="72,0,0,0" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Uses}" Visibility="{Binding Uses, Converter={StaticResource EmptyToCollapsed}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                         </DockPanel>
                     </TabItem>
 

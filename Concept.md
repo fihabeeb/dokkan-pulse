@@ -446,6 +446,13 @@ Goal: a mod can have **forms** it transforms into through its active skill (effi
 - `card_active_skills` stays on the awakened card only (as V2). The form's own active skill (if any) goes
   on the form's awakened card.
 
+### Shared conditions (decided, 3.0.2)
+- The base and all forms of a mod can use each other's **own conditions**: the builder's *This mod's* tab lists
+  them all, grouped by owner. Using another owner's condition only references its ID; it stays owned by that
+  owner (its ID scheme). Cleanup counts uses across the whole mod (every table, every owner), so a condition
+  still used anywhere is never deleted; Delete form keeps such a condition and says who uses it. Copying with
+  forms re-points a reference to another copied character's condition to that character's copy.
+
 ### Not in V3
 - Passive transformations (103 in `passive_skills`), standby / finish skills, giant form (79),
   reversible exchange (131), Dokkan awakening routes, `transformation_descriptions`.
@@ -467,3 +474,22 @@ mod's header. Only the passive description has them for now; the other long text
   nothing the second time. A toast says what changed ("2 once, 1 forever, 5 up_g") or "Nothing to format".
 - Nothing else in the text changes (line breaks, spaces). Ctrl+Z undoes a step; nothing is saved until the
   usual Save. The logic is `PassiveTextFormat` in Core.
+
+## Side quest – category list in the condition builder (3.0.2)
+
+Conditions about a **category** pick it from a list instead of looking up its ID.
+
+- `CausalityValueKinds` in Core says which value of which causality type is a category: **34** → `cau_val2`
+  (`cau_val3` = amount), **45** → `cau_val2`, **67** → `cau_val2` only when `cau_val1` = 0 (1 = name set,
+  2 = element bitset). One row per value, so more types / kinds (element bitset, card_unique_info_set) can be
+  added later.
+- Categories come from the game DB's `card_categories` (99). A number that isn't official can still be typed and
+  is shown as "not an official category" (my custom ones such as 7777, 69420 included).
+- Builder, New tab: a category value becomes a searchable category picker with the name under it; for 67 it
+  switches with `cau_val1`. **Categories…** opens the list of all categories (ID, name; searchable, sortable),
+  non-modal: Use / double-click fills the focused category field, Copy ID copies it. The details panel explains
+  the field ("Category ID – the category the cards must have") and shows the chosen category.
+- Conditions are described with the name everywhere (builder lists / Preview, Built-in and This mod's tabs,
+  details panel, the tables' condition tooltips), e.g. `1206 – 1+ "Fusion" (1) category allies in the deck`.
+  The Built-in search matches category names.
+- The Codes screen has a read-only **Categories** view of the same list.

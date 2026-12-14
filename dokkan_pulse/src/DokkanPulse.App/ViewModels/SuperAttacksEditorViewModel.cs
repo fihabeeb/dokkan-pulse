@@ -17,6 +17,13 @@ public sealed record SuperAttackItem(long SetId, string Title, string Subtitle);
 /// <summary>An effect in the selected SA's table, with codes turned into names.</summary>
 public sealed record SpecialRowItem(SpecialRow Row, string Type, string Effect, string Target, string Calc, string Conditions)
 {
+    /// <summary>Makes <see cref="ConditionsTip"/>, the first time it's shown.</summary>
+    public Func<string?>? MakeConditionsTip { get; init; }
+
+    /// <summary>The conditions in plain words (category names included), for the table's tooltip; null when none.</summary>
+    public string? ConditionsTip => (_tip ??= new Lazy<string?>(() => MakeConditionsTip?.Invoke() is { Length: > 0 } t ? t : null)).Value;
+    private Lazy<string?>? _tip;
+
     public long Id => Row.Id;
 }
 
@@ -534,8 +541,11 @@ public sealed partial class SuperAttacksEditorViewModel : ObservableObject
         catch (ConditionFormatException) { conditions = "⚠ " + r.CausalityConditions; }
         return new SpecialRowItem(r, r.Type == SuperAttackDefaults.ExtraEfficacy ? "Extra" : "Normal",
             $"{r.EfficacyType} – {Name(Efficacies, r.EfficacyType)}", $"{r.TargetType} – {Name(Targets, r.TargetType)}",
-            $"{r.CalcOption} – {Name(CalcOptions, r.CalcOption)}", conditions);
+            $"{r.CalcOption} – {Name(CalcOptions, r.CalcOption)}", conditions)
+        { MakeConditionsTip = () => (_describer ??= new ConditionDescriber(_services, ModId)).DescribeColumn(r.CausalityConditions) };
     }
+
+    private ConditionDescriber? _describer;
 
     private string? _savedEffect;
 

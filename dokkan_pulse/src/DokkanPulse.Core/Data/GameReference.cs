@@ -1,4 +1,5 @@
 using DokkanPulse.Core.Codes;
+using DokkanPulse.Core.Conditions;
 
 namespace DokkanPulse.Core.Data;
 
@@ -180,14 +181,19 @@ public sealed class GameReference
             .ToList();
     }
 
-    public string Describe(SkillCausality c) => DescribeCausality(c, Codes);
+    public string Describe(SkillCausality c) => DescribeCausality(c, Codes, CategoryName);
+
+    /// <summary>An official category's name (game DB card_categories), or null when the ID isn't one.</summary>
+    public string? CategoryName(long id) => CardCategories.Find(id)?.Name;
 
     /// <summary>
     /// Plain words for a condition, using causality conditions.txt:
     /// "2122 – Checks card slot position (Slot (0, 1, 2) = 0)",
     /// "1180 – Amount of Dragon Balls Required to Activate (Greater Than = 5, Amount of Dragon Balls = 3)".
+    /// With <paramref name="categoryName"/> (3.0.2) a category value (see <see cref="CausalityValueKinds"/>) shows its name:
+    /// "1206 – 1+ "Fusion" (1) category allies in the deck", "… (Category = 7777 (not an official category))".
     /// </summary>
-    public static string DescribeCausality(SkillCausality c, CodeLibrary? codes)
+    public static string DescribeCausality(SkillCausality c, CodeLibrary? codes, Func<long, string?>? categoryName = null)
     {
         long[] values = [c.CauVal1, c.CauVal2, c.CauVal3];
         var type = codes != null && codes.Has(CodeKind.Causality) ? codes.Causalities.Find(c.CausalityType) : null;
@@ -197,6 +203,16 @@ public sealed class GameReference
             return $"{c.Id} – unknown causality type {c.CausalityType} (values {values[0]}, {values[1]}, {values[2]})";
         }
 
+        bool IsCategory(int i) => CausalityValueKinds.KindOf(c.CausalityType, i + 1, values[0], values[1], values[2]) == CausalityValueKind.Category;
+
+        // 34 (category cards present) reads best as a sentence: "3+ "Fusion" (1) category allies attacking this turn".
+        if (c.CausalityType == 34 && IsCategory(1) && values[0] is >= 0 and <= 2)
+        {
+            var who = values[0] switch { 0 => "allies in the deck", 1 => "enemies", _ => "allies attacking this turn" };
+            var category = CategoryWords(values[1], categoryName);
+            return $"{c.Id} – {values[2]}+ {category} {who}";
+        }
+
         var parts = new List<string>();
         for (var i = 0; i < values.Length; i++)
         {
@@ -204,9 +220,12 @@ public sealed class GameReference
             if (field is { IsUsed: true })
             {
                 var option = field.Options.FirstOrDefault(o => o.Value == values[i]);
-                parts.Add(option != null && field.Label.Length == 0
-                    ? option.Text
-                    : $"{field.Label} = {values[i]}{(option != null ? $" ({option.Text})" : "")}");
+                if (IsCategory(i))
+                    parts.Add($"{(field.Label.Length == 0 ? "Category" : field.Label)} = {CategoryValue(values[i], categoryName)}");
+                else
+                    parts.Add(option != null && field.Label.Length == 0
+                        ? option.Text
+                        : $"{field.Label} = {values[i]}{(option != null ? $" ({option.Text})" : "")}");
             }
             else if (values[i] != 0)
             {
@@ -216,4 +235,20 @@ public sealed class GameReference
 
         return parts.Count == 0 ? $"{c.Id} – {type.Name}" : $"{c.Id} – {type.Name} ({string.Join(", ", parts)})";
     }
+
+    /// <summary>"1 "Fusion"", "7777 (not an official category)", or just the number without a category list.</summary>
+    public static string CategoryValue(long id, Func<long, string?>? categoryName)
+    {
+        if (categoryName == null) return id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return categoryName(id) is { } name ? $"{id} \"{name}\"" : $"{id} ({NotOfficialCategory})";
+    }
+
+    /// <summary>""Fusion" (1) category", "category 7777 (not an official category)", "category 7777".</summary>
+    public static string CategoryWords(long id, Func<long, string?>? categoryName)
+    {
+        if (categoryName == null) return $"category {id}";
+        return categoryName(id) is { } name ? $"\"{name}\" ({id}) category" : $"category {id} ({NotOfficialCategory})";
+    }
+
+    public const string NotOfficialCategory = "not an official category";
 }

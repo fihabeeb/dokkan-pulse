@@ -168,7 +168,8 @@ transformation into them).
 
 Never touched: the base's rows, the shared leader skill, the other forms' own rows (except the 103 rows
 and params pointing to the deleted form), the game's built-in conditions and anything outside the mod. An
-own condition or ultimate special still used by something that stays is kept, and the question says so.
+own condition or ultimate special still used by something that stays is kept, and the question says so,
+naming who still uses it (e.g. *Kept: condition 449966, still used by the base 149966 (passive 2149966)*).
 If an active skill **outside this mod** transforms into the form's card, the question warns about it and
 leaves it alone.
 
@@ -345,14 +346,34 @@ Or click **Builder…**:
 - Add conditions from three tabs:
   - **New** – makes a new condition. It shows as `new1`, `new2`, … and gets a real ID when the passive
     is saved.
-  - **This mod's** – conditions this mod already made.
-  - **Built-in** – the game's conditions. Search by words or ID.
+  - **This mod's** – the own conditions of the **base and every form** of this mod, grouped by owner
+    (*Base 149966*, *Form 1 – SSB Gogeta 449966* …), the one you're editing first. Each shows its ID, plain
+    words and where it's used. Picking another form's (or the base's) condition only uses its ID: it
+    isn't copied and stays owned by that form. The Leader Skill tab sees the forms' conditions too.
+  - **Built-in** – the game's conditions. Search by words or ID; category names work too (typing
+    `Fusion` finds the type-34 conditions for category 1).
 - **AND / OR** sets how the selected group is joined.
 - **Add brackets** starts a group with the other operator. The next conditions you add go inside it.
 - **↑ / ↓ / Remove** rearrange the list.
 - **Edit as text** lets you type the expression instead.
 - The Preview shows exactly what will be saved.
 - **Use these conditions** puts the result in the form. Then add or save the row.
+
+### Category conditions
+
+Causality types **34** (category cards present), **45** (category and card set) and **67** (all team members
+have… with `0` = category) take a **category ID**. On the **New** tab that value becomes a category picker:
+type a number or a name (`fusion`) and pick `1 – Fusion`; the category's name shows under it. For 67 it
+switches between the picker and a plain number as the first value changes.
+
+- **Categories…** beside the picker opens the list of all categories (ID, name). Search by number or
+  name; click a column header to sort by ID or name. It stays open while you build: double-click a
+  category or click **Use** to put its ID in the category field you were last in. **Copy ID** copies it.
+- A number that isn't an official category (e.g. `7777`, `69420`) can still be used; it's shown as
+  *not an official category*.
+- Everywhere a condition is described – the builder's lists and Preview, the details panel, and the
+  tooltip on the **Conditions** column of the passive, leader skill and SA effect tables – category values
+  show the name, e.g. `1206 – 1+ "Fusion" (1) category allies in the deck`.
 
 ## Templates
 
@@ -367,7 +388,8 @@ Templates live in `app_data\templates.json`.
 ## Codes
 
 **Codes** (top right) shows the code lists from the `codes` folder: exec timing, efficacy, target, calc
-options and causality. Battle params can be viewed but not edited.
+options and causality. Battle params can be viewed but not edited. **Categories (game DB)** lists the
+game's categories (the same list as the builder's **Categories…**), view only.
 
 - Search a list and select a code to edit its name, description, notes, and what each value means.
 - **+ New code…** adds a code that's missing, for example target type 11.

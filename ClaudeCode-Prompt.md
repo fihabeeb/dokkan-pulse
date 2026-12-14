@@ -12,49 +12,76 @@ This file is rewritten for each new task. Do the **Current task** below, followi
 
 ## Current task
 
-**Side quest – passive text formatting (3.0.1).** Work on `main`.
+**Side quest – category list in the condition builder, and sharing conditions between forms (3.0.2).**
+Work on `main`. Two parts: A (categories) and B (forms' conditions).
 
-The passive's **In-game description** (`passive_skill_sets.itemized_description`) uses the game's text
-markup. Add two formatting tools for it.
+## A. Category list
 
-### Where
-- In the **full-screen editor** (⤢) when it's opened for the passive's In-game description: a small
-  toolbar above the text with the two buttons below.
-- Also next to the In-game description field on the Passive tab header (same two buttons, acting on that
-  field), so I don't have to open the full-screen editor.
-- Only for the passive description (not the SA / leader / active texts) for now; build it so it's easy to
-  turn on for the others later.
+When a condition is about a **category**, I want to pick the category from a list instead of looking up
+its ID. In `codes\causality conditions.txt` three causality types take a category ID:
 
-### 1. ★ Line (wrap the current line in `*`)
-- Adds `*` to the **start and end of the line the cursor is on** (the whole line, not a selection):
-  `ATK +50%` → `*ATK +50%*`.
-- If the line already starts **and** ends with `*`, the button removes them instead (toggle).
-- An empty line is left alone. The cursor stays on the same line.
-- Shortcut: **Ctrl+Shift+8**.
+| Type | Name | Category value |
+|---|---|---|
+| 34 | isOverTeamCategoryNum (category cards present: deck / enemy / attacking this turn) | `cau_val2` (`cau_val3` = amount) – 1,240 official conditions |
+| 45 | isContainsCardByCategoryAndUniqueInfo | `cau_val2` (`cau_val3` = card_unique_info_set relation) |
+| 67 | isAllTeamMembersHasCondition | `cau_val2` **only when `cau_val1` = 0** (1 = name set, 2 = element bitset) |
 
-### 2. Auto format (whole text)
-In this order, over the whole text:
-1. Every `!1` → `{passiveImg:once}` (exact, case-sensitive).
-2. Every `perm` → `{passiveImg:forever}` (exact, case-sensitive, **only as a whole word**: not inside
-   other words like `permanent`, and not inside an existing `{passiveImg:…}` tag).
-3. After **every** `%`, insert `{passiveImg:up_g}` — but **not** if it's already followed by
-   `{passiveImg:up_g}`, so pressing Auto format twice doesn't double them.
-- Nothing else changes: line breaks (`\r\n`), spaces and every other character stay exactly as they are.
-- Shortcut: **Ctrl+Shift+F**. A short toast says what changed (e.g. "2 once, 1 forever, 5 up_g") or
-  "Nothing to format".
+### 1. Which values are categories (Core)
+- A small table in Core (`CausalityValueKinds`) saying which value of which causality type is a
+  **category** (34 → val2, 45 → val2, 67 → val2 when val1 = 0). Make it easy to add more types / kinds
+  later (e.g. element bitset, card_unique_info_set).
+- Categories come from the game DB's `card_categories` (99: id + name, search by number or name),
+  already loaded for the Categories tab. A number that isn't an official category can still be typed; it's
+  shown as "not an official category" (my custom ones like 7777, 69420 included).
 
-### Both
-- **Ctrl+Z** undoes a format step like any other edit.
-- Nothing is saved to the DB until the usual Save (full-screen editor: OK puts the text back in the field,
-  Cancel discards, as now).
-- Put the text logic in Core (`PassiveTextFormat`: `ToggleStarLine(text, caretIndex)` returning the new
-  text and caret, `AutoFormat(text)` returning the new text and the counts), so it's tested without the UI.
+### 2. Builder – New tab
+- When the chosen causality type has a category value, that value field becomes a **category picker**
+  (same CodePicker style as the other dropdowns: `34 – Fusion`-style entries, searchable), with the
+  category's name under it. For 67 it switches between picker and plain number as `cau_val1` changes.
+- Next to it, **Categories…** opens a **list of all categories** (ID, name; searchable, sortable by ID or
+  name). Double-click / **Use** puts the ID in the field; **Copy ID** copies it. The list can stay open
+  while I build (non-modal), and picking from it fills the currently focused category field.
+- The details panel explains the field ("Category ID – the category the cards must have") and shows the
+  chosen category.
+
+### 3. Showing conditions in plain words
+- Everywhere a condition is described (builder Preview / list, **Built-in** and **This mod's** tabs,
+  details panel, the passive / leader / SA / active tables' condition text): category values show the
+  name, e.g. `34 – 3+ "Fusion" category allies attacking this turn` instead of only the number.
+- The **Built-in** tab search also matches category names (typing "Fusion" finds the type-34 conditions
+  for category 1).
+
+### 4. Also
+- The same list is reachable from the **Codes** screen as a read-only *Categories* view (game DB), so I
+  can browse them without opening the builder.
+
+
+## B. Forms can use each other's own conditions
+
+Today the builder's **This mod's** tab only lists the conditions of the form being edited (its own ID
+scheme). The base and all forms of a mod should be able to reuse each other's own conditions.
+
+- **This mod's** tab lists the own conditions of the **base and every form** of the mod, grouped by owner
+  (*Base 149966*, *Form 1 – SSB Gogeta 449966* …), the one being edited first. Each shows ID, plain words
+  (with category names from part A) and where it's used.
+- Picking one from another form just **references its ID** (no copy). It stays owned by that form
+  (its ID scheme), and the Leader Skill tab can use the forms' conditions too.
+- **Cleanup / deletion must count uses across the whole mod**: deleting a row, an SA, an active skill …
+  never deletes an own condition still used by the base or any other form (check the existing cleanup
+  already counts every table and every owner, and add tests).
+- **Delete form**: a condition owned by the deleted form but used by the base / another form is **kept**,
+  and the question says so (already the rule for shared conditions; make sure it applies here). Optional,
+  if simple: offer to move it into the user's ID scheme — not required.
+- **Copying with forms (V3.3)**: when a copied character's row references a condition owned by another
+  character in the same copy (another form), point it to the **copied** condition of that form, not the
+  source's. Conditions outside the copy keep their ID as now.
+- Templates are unchanged (loading a template still re-creates its own conditions for the form you're in).
 
 ### Then
-- Tests: star toggle on first / middle / last line, CRLF kept, empty line, caret position; Auto format:
-  `!1`, `perm` as a word vs inside `permanent` / `{passiveImg:forever}`, `%` with and without an existing
-  up_g, running it twice changes nothing the second time, a real description from `mine 2.sqlite` (copy)
-  round-trips with only the expected changes.
-- Add a short *Side quest – passive text formatting* section to `Concept.md` (what each button does) and
-  update `HowToUse.md`.
-- Version **3.0.1**, republish `release\DokkanPulse.exe`, commit on `main`, tag `v3.0.1`. Then stop.
+- Tests: the kinds table (34 / 45 / 67 incl. 67 with val1 1 and 2 not being categories); picker shows and
+  saves the right `cau_val2`; unknown number kept and labelled; describing official conditions with names
+  (pick a few real 34 / 45 / 67 rows from the game DB); Built-in search by category name.
+- Tests for B: This mod's tab lists base + forms grouped; a form uses the base's / another form's condition by ID; cleanup and delete form keep a condition used by another owner; copying with forms re-points cross-form conditions.
+- Add a short *Side quest – category list in the condition builder* section, and a line under *V3 Decisions* about shared conditions, to `Concept.md` and update
+  `HowToUse.md`.
+- Version **3.0.2**, republish `release\DokkanPulse.exe`, commit on `main`, tag `v3.0.2`. Then stop.

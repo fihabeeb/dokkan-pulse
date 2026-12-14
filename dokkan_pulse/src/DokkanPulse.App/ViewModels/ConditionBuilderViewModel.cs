@@ -286,6 +286,92 @@ public sealed partial class ConditionBuilderViewModel : ObservableObject
                      nameof(NewTypeTitle), nameof(NewTypeDetails),
                  })
             OnPropertyChanged(name);
+        RefreshCategoryFields();
+    }
+
+    // 67 switches between a category picker and a plain number as cau_val1 changes; names follow the typed number.
+    partial void OnNewValue1TextChanged(string value) => RefreshCategoryFields();
+    partial void OnNewValue2TextChanged(string value) => RefreshCategoryFields();
+    partial void OnNewValue3TextChanged(string value) => RefreshCategoryFields();
+
+    // ------------------------------------------------------------------ category values (3.0.2)
+
+    /// <summary>The game DB's categories for the pickers and the Categories… list; null without a game DB.</summary>
+    public CategoryPickList? Categories => _categories ??= _services.Game is { } g ? new CategoryPickList(g.CardCategories) : null;
+    private CategoryPickList? _categories;
+
+    private static long ParseValue(string text) =>
+        long.TryParse(text.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : 0;
+
+    /// <summary>True when value <paramref name="n"/> (1–3) of the chosen type, with the values typed, is a category (see CausalityValueKinds).</summary>
+    public bool IsCategoryValue(int n) => NewTypeId is long t &&
+        CausalityValueKinds.KindOf(t, n, ParseValue(NewValue1Text), ParseValue(NewValue2Text), ParseValue(NewValue3Text)) == CausalityValueKind.Category;
+
+    public bool NewValue1IsCategory => IsCategoryValue(1);
+    public bool NewValue2IsCategory => IsCategoryValue(2);
+    public bool NewValue3IsCategory => IsCategoryValue(3);
+
+    /// <summary>True when the chosen type has a category value right now.</summary>
+    public bool HasCategoryValue => NewValue1IsCategory || NewValue2IsCategory || NewValue3IsCategory;
+
+    private long? CategoryId(string text) =>
+        long.TryParse(text.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    // The pickers' value: the same number as the text field (the picker writes it back as text, so it saves as cau_valN).
+    public long? NewValue1CategoryId { get => CategoryId(NewValue1Text); set => NewValue1Text = Format(value); }
+    public long? NewValue2CategoryId { get => CategoryId(NewValue2Text); set => NewValue2Text = Format(value); }
+    public long? NewValue3CategoryId { get => CategoryId(NewValue3Text); set => NewValue3Text = Format(value); }
+
+    private static string Format(long? value) => (value ?? 0).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The category's name under the picker: ""Fusion"", "not an official category".</summary>
+    public string CategoryText(int n) =>
+        CategoryId(n switch { 1 => NewValue1Text, 2 => NewValue2Text, _ => NewValue3Text }) is not long id ? "Type a category ID"
+        : Categories?.Describe(id) ?? "(no game DB – category names unknown)";
+
+    public string NewValue1CategoryText => CategoryText(1);
+    public string NewValue2CategoryText => CategoryText(2);
+    public string NewValue3CategoryText => CategoryText(3);
+
+    /// <summary>The category field last focused (1–3); the Categories list fills it.</summary>
+    public int FocusedCategoryField { get; set; }
+
+    private void RefreshCategoryFields()
+    {
+        foreach (var name in new[]
+                 {
+                     nameof(NewValue1IsCategory), nameof(NewValue2IsCategory), nameof(NewValue3IsCategory), nameof(HasCategoryValue),
+                     nameof(NewValue1CategoryId), nameof(NewValue2CategoryId), nameof(NewValue3CategoryId),
+                     nameof(NewValue1CategoryText), nameof(NewValue2CategoryText), nameof(NewValue3CategoryText),
+                     nameof(NewTypeDetails),
+                 })
+            OnPropertyChanged(name);
+    }
+
+    /// <summary>
+    /// The Categories list's Use: puts the category ID in the focused category field (or the type's first one).
+    /// False (with a message) when the chosen type has no category value.
+    /// </summary>
+    public bool UseCategory(long id)
+    {
+        var field = FocusedCategoryField is >= 1 and <= 3 && IsCategoryValue(FocusedCategoryField)
+            ? FocusedCategoryField
+            : Enumerable.Range(1, 3).FirstOrDefault(IsCategoryValue);
+        if (field == 0)
+        {
+            Show("The chosen causality type has no category value. Pick type 34, 45 or 67 (with 0 = category) on the New tab first.", isError: true);
+            return false;
+        }
+        var text = id.ToString(CultureInfo.InvariantCulture);
+        switch (field)
+        {
+            case 1: NewValue1Text = text; break;
+            case 2: NewValue2Text = text; break;
+            default: NewValue3Text = text; break;
+        }
+        SelectedTab = 0;
+        Show($"Category {id} ({CategoryText(field)}) put in {NewLabel(field)}.", isError: false);
+        return true;
     }
 
     private CodeEntry? NewType => NewTypeId is long id ? CausalityTypes?.Find(id) : null;
@@ -322,6 +408,10 @@ public sealed partial class ConditionBuilderViewModel : ObservableObject
             if (t.Notes.Length > 0) lines.Add("Notes: " + t.Notes);
             foreach (var v in t.Values.Where(v => v.IsUsed))
                 lines.Add($"{v.Column}: {v.Text}");
+            for (var n = 1; n <= 3; n++)
+                if (IsCategoryValue(n))
+                    lines.Add($"{CodeList.CausalityColumns[n - 1]}: {CausalityValueKinds.Explain(CausalityValueKind.Category)}.\n" +
+                              $"Chosen: {CategoryId(n switch { 1 => NewValue1Text, 2 => NewValue2Text, _ => NewValue3Text })} – {CategoryText(n)}");
             return string.Join("\n\n", lines);
         }
     }
@@ -385,12 +475,35 @@ public sealed partial class ConditionBuilderViewModel : ObservableObject
         if (SelectedModCondition is { } c) AddLeaf(c.Id);
     }
 
+    /// <summary>
+    /// The own conditions of the base and every form of the mod (3.0.2), grouped by owner with the one being edited first
+    /// (its new ones too), each with where it's used. Another owner's is only referenced by ID; it stays that owner's.
+    /// </summary>
     private void RefreshModConditions(IReadOnlyDictionary<long, long> predicted)
     {
         var keep = SelectedModCondition?.Id;
         ModConditions.Clear();
-        foreach (var c in Db.GetModConditions(ModId)) ModConditions.Add(_describer.Describe(c.Id, _pending));
-        for (var i = 0; i < _pending.Count; i++) ModConditions.Add(_describer.Describe(-(i + 1), _pending, predicted));
+        var owners = _describer.Owners.Count > 0 ? _describer.Owners : [new ConditionOwner(ModId, $"Mod {ModId}", false)];
+        var own = owners.Select(o => (Owner: o, Conditions: Db.GetModConditions(o.Id)
+                .Where(c => _services.Game?.HasCausality(c.Id) != true).ToList()))
+            .ToList();
+        var uses = Db.ConditionUses(own.SelectMany(o => o.Conditions).Select(c => c.Id));
+        foreach (var (owner, conditions) in own)
+        {
+            var group = owner.Id == ModId ? $"{owner.Label} (this one)" : owner.Label;
+            foreach (var c in conditions)
+            {
+                var used = uses.GetValueOrDefault(c.Id) ?? [];
+                ModConditions.Add(_describer.Describe(c.Id, _pending) with
+                {
+                    Group = group,
+                    Uses = used.Count == 0 ? "Not used yet" : "Used by " + Db.DescribeUses(ModId, used),
+                });
+            }
+            if (owner.Id != ModId) continue;
+            for (var i = 0; i < _pending.Count; i++)
+                ModConditions.Add(_describer.Describe(-(i + 1), _pending, predicted) with { Group = group, Uses = "New – created when saved" });
+        }
         SelectedModCondition = ModConditions.FirstOrDefault(c => c.Id == keep);
     }
 

@@ -9,9 +9,9 @@ using DokkanPulse.Core.Codes;
 namespace DokkanPulse.App.ViewModels;
 
 /// <summary>One list on the Codes screen: a code file, or battle params (view only).</summary>
-public sealed record CodeListChoice(string Title, string FileName, CodeKind? Kind)
+public sealed record CodeListChoice(string Title, string FileName, CodeKind? Kind, bool IsCategories = false)
 {
-    public bool IsBattleParams => Kind == null;
+    public bool IsBattleParams => Kind == null && !IsCategories;
     public override string ToString() => Title;
 }
 
@@ -51,6 +51,7 @@ public sealed partial class CodesViewModel : ObservableObject
             new("Causality conditions", CodeLibrary.FileNames[CodeKind.Causality], CodeKind.Causality),
             new("Elements", CodeLibrary.FileNames[CodeKind.Element], CodeKind.Element),
             new("Battle params (view only)", CodeLibrary.BattleParamsFileName, null),
+            new("Categories (game DB, view only)", "card_categories", null, IsCategories: true),
         ];
         SelectedList = Lists[1];
     }
@@ -63,7 +64,7 @@ public sealed partial class CodesViewModel : ObservableObject
     public IReadOnlyList<CodeListChoice> Lists { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBattleParams), nameof(IsCodeList), nameof(FilePath), nameof(ListProblem),
+    [NotifyPropertyChangedFor(nameof(IsBattleParams), nameof(IsCategories), nameof(IsCodeList), nameof(FilePath), nameof(ListProblem),
         nameof(HasNotes), nameof(HasDescription), nameof(HasIdentifier), nameof(NameLabel), nameof(NotesLabel), nameof(DescriptionLabel))]
     public partial CodeListChoice SelectedList { get; set; }
 
@@ -76,10 +77,17 @@ public sealed partial class CodesViewModel : ObservableObject
     }
 
     public bool IsBattleParams => SelectedList.IsBattleParams;
-    public bool IsCodeList => !IsBattleParams && List != null;
+
+    /// <summary>3.0.2: the game DB's categories, read-only (the same list as the condition builder's Categories…).</summary>
+    public bool IsCategories => SelectedList.IsCategories;
+
+    public CategoryListViewModel CategoryList => _categoryList ??= new CategoryListViewModel(
+        _services.Game?.CardCategories, use: null, copy: System.Windows.Clipboard.SetText);
+    private CategoryListViewModel? _categoryList;
+    public bool IsCodeList => !IsBattleParams && !IsCategories && List != null;
     private CodeKind? Kind => SelectedList.Kind;
     private CodeList? List => Kind is { } k && Codes.Has(k) ? Codes[k] : null;
-    public string FilePath => Path.Combine(Codes.Folder, SelectedList.FileName);
+    public string FilePath => IsCategories ? $"{_services.GameDbPath} → card_categories" : Path.Combine(Codes.Folder, SelectedList.FileName);
 
     /// <summary>Why the selected list can't be shown (file missing or broken), else "".</summary>
     public string ListProblem => Kind is { } k && !Codes.Has(k)

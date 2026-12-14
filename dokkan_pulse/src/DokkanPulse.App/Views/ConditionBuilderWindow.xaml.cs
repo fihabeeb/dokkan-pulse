@@ -42,6 +42,37 @@ public partial class ConditionBuilderWindow : Window
         }
     }
 
+    /// <summary>The Categories list beside the builder (one, non-modal; closed with the builder).</summary>
+    private CategoryListWindow? _categories;
+
+    /// <summary>Remembers which category field was focused last: the Categories list fills that one.</summary>
+    private void CategoryField_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string which } && int.TryParse(which, out var n) && Vm != null) Vm.FocusedCategoryField = n;
+    }
+
+    /// <summary>Categories…: opens (or brings back) the list of all categories, which stays open while building.</summary>
+    private void ShowCategories_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        if (sender is FrameworkElement { Tag: string which } && int.TryParse(which, out var n)) vm.FocusedCategoryField = n;
+        if (_categories is { IsLoaded: true })
+        {
+            _categories.Activate();
+            return;
+        }
+        _categories = new CategoryListWindow
+        {
+            Owner = this,
+            DataContext = new CategoryListViewModel(vm.Categories?.Categories, vm.UseCategory, Clipboard.SetText),
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = Left + Width - 40,
+            Top = Top + 40,
+        };
+        _categories.Closed += (_, _) => _categories = null;
+        _categories.Show();
+    }
+
     private void OptionPicked(object sender, SelectionChangedEventArgs e)
     {
         if (sender is not ComboBox { SelectedItem: CodeOption option, Tag: string which } box || Vm == null) return;

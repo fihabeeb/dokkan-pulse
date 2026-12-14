@@ -12,7 +12,8 @@ namespace DokkanPulse.Tests;
 
 /// <summary>
 /// V3.4 release check: the V3 screens (mod editor on the base and on a form with a transformation, every tab, and
-/// New mod with the copy-forms question) load in a real window with no XAML or binding errors.
+/// New mod with the copy-forms question) load in a real window with no XAML or binding errors. Also runs the 3.0.2
+/// screens (<see cref="Version302Screens"/>): WPF allows only one Application per test process.
 /// </summary>
 /// <summary>Runs alone (no other test in parallel), for the moment the WPF Application exists.</summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
@@ -48,6 +49,8 @@ public sealed class Version34ViewTests(GameDbFixture game) : IDisposable
         db.CreateModFromCopy(m, "", "UI", "", CopySource.Game, 1034031, [f]);
 
         Exception? failure = null;
+        object? previousResources = null, previousWrapper = null;
+        (long Mod, List<string?> Tips) v302 = default;
         var errors = new Errors();
         var thread = new Thread(() =>
         {
@@ -57,7 +60,13 @@ public sealed class Version34ViewTests(GameDbFixture game) : IDisposable
                 // (see Finally); this collection runs alone, so no other test sees it meanwhile.
                 Assert.Null(Application.Current);
                 var asm = typeof(DokkanPulse.App.App).Assembly;
-                Application.ResourceAssembly ??= asm;
+                // Windows (3.0.2 part) load their icon (/Assets/DokkanPulse.ico) from the resource assembly, which in the
+                // test host would be the test runner: point it at the app for this test (put back in Finally).
+                previousResources = ResourceAssemblyField.GetValue(null);
+                ResourceAssemblyField.SetValue(null, asm);
+                // An earlier test may already have cached the lookup for "/…" resources with the test runner's assembly.
+                previousWrapper = ResourceWrapperField.GetValue(null);
+                ResourceWrapperField.SetValue(null, null);
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
 #pragma warning disable WPF0001 // ThemeMode: as App.xaml's ThemeMode="System" (Fluent styles such as AccentButtonStyle)
                 app.ThemeMode = ThemeMode.System;
@@ -127,11 +136,16 @@ public sealed class Version34ViewTests(GameDbFixture game) : IDisposable
                     list.NewMod.CopyForms.IsWithForms = true;
                     Settle(w);
                 });
+
+                // 3.0.2: builder with the category picker, Categories window, Codes → Categories, condition tooltips.
+                v302 = Version302Screens.Show(services, game, dialogs);
             }
             catch (Exception e) { failure = e; }
             finally
             {
                 PresentationTraceSources.DataBindingSource.Listeners.Remove(errors);
+                ResourceAssemblyField.SetValue(null, previousResources);
+                ResourceWrapperField.SetValue(null, previousWrapper);
                 // Clear Application.Current: the view-models defer work to its dispatcher when there is one, and this
                 // thread's dispatcher is gone after the test.
                 typeof(Application).GetField("_appInstance", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
@@ -145,7 +159,15 @@ public sealed class Version34ViewTests(GameDbFixture game) : IDisposable
         if (failure != null) throw new Xunit.Sdk.XunitException("UI test failed: " + failure);
         Assert.Empty(errors.Lines);
         Assert.Null(Application.Current);
+        Version302Screens.CheckTips(v302.Mod, v302.Tips);
     }
+
+    private static readonly System.Reflection.FieldInfo ResourceWrapperField =
+        typeof(Application).Assembly.GetType("MS.Internal.AppModel.ResourceContainer")!
+            .GetField("s_applicationResourceManagerWrapper", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+
+    private static readonly System.Reflection.FieldInfo ResourceAssemblyField =
+        typeof(Application).GetField("_resourceAssembly", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
 
     private static void Settle(Window window)
     {

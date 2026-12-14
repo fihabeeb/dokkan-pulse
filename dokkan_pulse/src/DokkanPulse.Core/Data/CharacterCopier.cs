@@ -231,7 +231,7 @@ public sealed partial class PatchDb
     /// (a form, V3.2) the source's leader skill isn't copied and the cards use that leader skill (the base mod's).
     /// </summary>
     private CopyPlan PlanCopy(long modId, string passiveName, string description, CopySource source, long cardId, string now,
-        long? sharedLeaderSetId = null, bool withForms = false)
+        long? sharedLeaderSetId = null, bool withForms = false, CopyConditions? conditions = null)
     {
         using var reader = new SourceReader(this, source);
         var (src0, src1) = reader.Pair(cardId);
@@ -458,7 +458,7 @@ public sealed partial class PatchDb
         rows.AddRange(activeRows);
 
         // ---------------------------------------------------------------- conditions
-        var (conditionRows, recreated, builtIn) = PlanConditions(modId, rows, columns, now);
+        var (conditionRows, recreated, builtIn) = PlanConditions(modId, rows, columns, now, conditions ?? new CopyConditions());
         rows.InsertRange(0, conditionRows);
 
         var summary = new CopySummary
@@ -483,19 +483,60 @@ public sealed partial class PatchDb
     }
 
     /// <summary>
+    /// The conditions of one copy, shared by every character of a copy with forms (3.0.2): which source character
+    /// becomes which new owner, the source conditions of those characters already re-created (so a form's row using
+    /// another copied character's condition points to that character's copy), and each new owner's count and
+    /// definitions (identical ones share one row).
+    /// </summary>
+    private sealed class CopyConditions
+    {
+        /// <summary>Source character (its mod ID, e.g. 149966 for cards 1499660/1) → the new mod / form ID.</summary>
+        public Dictionary<long, long> Owners { get; } = [];
+
+        /// <summary>A source condition owned by a copied character → its re-created ID.</summary>
+        public Dictionary<long, long> Mapped { get; } = [];
+
+        public Dictionary<long, int> Count { get; } = [];
+        public Dictionary<(long Owner, long Type, long V1, long V2, long V3), long> ByDefinition { get; } = [];
+
+        /// <summary>The new owner of a source condition whose source character is in the copy, or null.</summary>
+        public long? NewOwnerOf(long sourceConditionId) =>
+            Owners.Where(o => IdAllocator.BelongsTo(sourceConditionId, o.Key)).Select(o => (long?)o.Value).FirstOrDefault();
+    }
+
+    /// <summary>
     /// Goes through every copied causality_conditions: '' / blank → NULL; a condition in the game DB is kept as
     /// its ID; one only in the patches DB is re-created as the new mod's own (definitions with the same type and
-    /// values share one new row); one in neither DB stops the copy. IDs are replaced in the text itself, so the
-    /// JSON keeps its exact spacing.
+    /// values share one new row); one in neither DB stops the copy. With forms (3.0.2), a condition owned by another
+    /// character of the same copy is re-created once, as that character's copy's own, and every row using it points there.
+    /// IDs are replaced in the text itself, so the JSON keeps its exact spacing.
     /// </summary>
     private (List<(string, Dictionary<string, object?>)> Rows, int Recreated, int BuiltIn) PlanConditions(
-        long modId, List<(string Table, Dictionary<string, object?> Row)> rows, ColumnMap columns, string now)
+        long modId, List<(string Table, Dictionary<string, object?> Row)> rows, ColumnMap columns, string now, CopyConditions shared)
     {
         var mine = ReadCausalities().ToDictionary(c => c.Id);
         var map = new Dictionary<long, long>();
-        var byDefinition = new Dictionary<(long, long, long, long), long>();
         var builtIn = new HashSet<long>();
         var created = new List<(string, Dictionary<string, object?>)>();
+
+        long Create(long owner, SkillCausality c)
+        {
+            var key = (owner, c.CausalityType, c.CauVal1, c.CauVal2, c.CauVal3);
+            if (shared.ByDefinition.TryGetValue(key, out var existing)) return existing;
+            var index = shared.Count.GetValueOrDefault(owner);
+            shared.Count[owner] = index + 1;
+            var newId = IdAllocator.IdFor(owner, index);
+            shared.ByDefinition[key] = newId;
+            var source = new Dictionary<string, object?>
+            {
+                ["causality_type"] = c.CausalityType, ["cau_val1"] = c.CauVal1, ["cau_val2"] = c.CauVal2, ["cau_val3"] = c.CauVal3,
+            };
+            var copy = Normalise(columns, "skill_causalities", source);
+            copy["id"] = newId;
+            copy["created_at"] = copy["updated_at"] = now;
+            created.Add(("skill_causalities", copy));
+            return newId;
+        }
 
         foreach (var (table, row) in rows)
         {
@@ -515,21 +556,13 @@ public sealed partial class PatchDb
                     throw new PatchDbException(
                         $"Condition {id} (used by {table} row {row["id"]} of the copy) exists in neither the patches DB nor the game DB. Nothing was written.");
 
-                var key = (c.CausalityType, c.CauVal1, c.CauVal2, c.CauVal3);
-                if (!byDefinition.TryGetValue(key, out var newId))
+                if (shared.NewOwnerOf(id) is { } owner)
                 {
-                    newId = IdAllocator.IdFor(modId, created.Count);
-                    byDefinition[key] = newId;
-                    var source = new Dictionary<string, object?>
-                    {
-                        ["causality_type"] = c.CausalityType, ["cau_val1"] = c.CauVal1, ["cau_val2"] = c.CauVal2, ["cau_val3"] = c.CauVal3,
-                    };
-                    var copy = Normalise(columns, "skill_causalities", source);
-                    copy["id"] = newId;
-                    copy["created_at"] = copy["updated_at"] = now;
-                    created.Add(("skill_causalities", copy));
+                    // Owned by a character of this copy (this one or another form): that character's copy owns it.
+                    if (!shared.Mapped.TryGetValue(id, out var newId)) shared.Mapped[id] = newId = Create(owner, c);
+                    map[id] = newId;
                 }
-                map[id] = newId;
+                else map[id] = Create(modId, c);
             }
 
             row["causality_conditions"] = Regex.Replace(text, @"\d+", m =>
