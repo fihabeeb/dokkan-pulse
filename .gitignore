@@ -16,6 +16,7 @@ backups/
 
 # Local test copies
 test/
+test-*/
 
 # Personal Claude Code settings
 .claude/settings.local.json
